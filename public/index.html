@@ -2565,7 +2565,7 @@ function clearProcsCache() { _procsCache = null; }
 
 function resetBooking() {
   BK = { cityId:null, procId:null, procData:null, promo:null, date:null, time:null, name:'', phone:'' };
-  _activePromo = undefined; // refresh promo on next booking
+  Object.keys(_promoCache).forEach(k => delete _promoCache[k]); // limpa cache por cidade
   document.getElementById('f-name').value = '';
   document.getElementById('f-phone').value = '';
   goStep(1);
@@ -7608,15 +7608,23 @@ async function retroSave() {
 }
 
 // ── PROMOÇÕES ────────────────────────────────────
-let _activePromo = undefined; // undefined=não buscou, null=sem promoção
-let _editingPromoId = null;   // null=modo criação, number=modo edição
+const _promoCache = {};     // cache indexado por cityId: { "123": promo|null, "all": promo|null }
+let _editingPromoId = null; // null=modo criação, number=modo edição
+
+// Mantém compatibilidade: _activePromo = cache da cidade atual
+Object.defineProperty(window, '_activePromo', {
+  get() { return undefined; }, // nunca bloqueia o refresh
+  set() {},                    // descarta atribuições legadas
+  configurable: true
+});
 
 async function getActivePromo(refresh=false) {
-  if (_activePromo === undefined || refresh) {
+  const key = BK.cityId ? String(BK.cityId) : 'all';
+  if (_promoCache[key] === undefined || refresh) {
     const cityParam = BK.cityId ? `?cityId=${BK.cityId}` : '';
-    _activePromo = await GET(`/api/promotions/active${cityParam}`).catch(() => null);
+    _promoCache[key] = await GET(`/api/promotions/active${cityParam}`).catch(() => null);
   }
-  return _activePromo;
+  return _promoCache[key];
 }
 
 function calcDiscounted(price, discount) {
@@ -7979,7 +7987,7 @@ async function createPromo() {
       showToast('Promoção criada com sucesso! 🎉','ok');
     }
     cancelEditPromo();
-    _activePromo = undefined;
+    Object.keys(_promoCache).forEach(k => delete _promoCache[k]);
     clearProcsCache();
     renderPromos();
   } catch(e) { showToast(e.message,'error'); }
@@ -8025,7 +8033,7 @@ async function deactivatePromo(id) {
   if (!confirm('Desativar esta promoção?')) return;
   try {
     await PATCH(`/api/promotions/${id}/deactivate`);
-    _activePromo = undefined;
+    Object.keys(_promoCache).forEach(k => delete _promoCache[k]);
     clearProcsCache();
     showToast('Promoção desativada','ok');
     renderPromos();
@@ -8036,7 +8044,7 @@ async function hardDeletePromo(id) {
   if (!confirm('TEM CERTEZA QUE QUER EXCLUIR ESSA PROMOÇÃO DA BASE?\n\nEssa ação é irreversível.')) return;
   try {
     await DEL(`/api/promotions/${id}`);
-    _activePromo = undefined;
+    Object.keys(_promoCache).forEach(k => delete _promoCache[k]);
     clearProcsCache();
     showToast('Promoção excluída','ok');
     renderPromos();
