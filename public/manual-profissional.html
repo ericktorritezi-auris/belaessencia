@@ -404,6 +404,7 @@
       <a href="#editar">✏️ Editar agendamento</a>
       <a href="#cancelar">❌ Cancelar</a>
       <a href="#manual-booking">📋 Agenda manual</a>
+      <a href="#fechamento">📊 Fechamento do Dia</a>
       <div class="sidebar-sep"></div>
       <div class="sidebar-title">Datas</div>
       <a href="#bloquear">🚫 Bloquear datas</a>
@@ -605,6 +606,65 @@
               <div class="feat-item"><span>💰</span><p>Valor do procedimento</p></div>
             </div>
             <p style="margin-top:10px">Útil quando a cliente esqueceu de salvar o agendamento no próprio celular — com um clique você envia tudo para ela.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- FECHAMENTO DO DIA -->
+      <section class="section" id="fechamento">
+        <div class="section-header">
+          <div class="section-icon">📊</div>
+          <div class="section-title">Fechamento do Dia</div>
+        </div>
+        <div class="section-body">
+          <p>O <strong>Fechamento do Dia</strong> gera um resumo completo de todos os atendimentos do dia com totais financeiros, cálculo de comissão e compartilhamento via WhatsApp ou impressão em PDF. Acesse diretamente pela agenda, sem precisar abrir nenhum outro módulo.</p>
+
+          <div class="sub">
+            <h4>Como acessar</h4>
+            <p>Na seção <strong>Agenda</strong>, role até o final da lista de agendamentos do dia. Você verá o botão <strong>📋 Fechamento do Dia</strong> em destaque. Ele aparece sempre que há agendamentos carregados no filtro atual.</p>
+            <div class="tip">
+              <span>💡</span>
+              <p><strong>Dica:</strong> Para ver o fechamento de um dia ou cidade específica, aplique os filtros de <strong>data</strong> e <strong>cidade</strong> na agenda antes de clicar no botão. O fechamento respeita o filtro ativo.</p>
+            </div>
+          </div>
+
+          <div class="sub">
+            <h4>Passo 1 — Comissão</h4>
+            <p>Ao clicar no botão, uma tela pergunta se você vai calcular comissão no fechamento deste dia:</p>
+            <div class="feat-list" style="margin-top:8px">
+              <div class="feat-item"><span>🙅‍♀️</span><p><strong>Não</strong> (padrão) — O relatório exibe apenas os totais do dia sem desconto de comissão. Basta clicar em <em>Ver Relatório</em>.</p></div>
+              <div class="feat-item"><span>💰</span><p><strong>Sim</strong> — Um campo aparece para você digitar o percentual de comissão (ex: 30). O sistema calcula e exibe o valor descontado e o líquido para a profissional.</p></div>
+            </div>
+          </div>
+
+          <div class="sub">
+            <h4>Passo 2 — Relatório do dia</h4>
+            <p>O relatório exibe:</p>
+            <div class="feat-list" style="margin-top:8px">
+              <div class="feat-item"><span>🌸</span><p><strong>Cabeçalho</strong> — Nome da clínica, data completa e cidade</p></div>
+              <div class="feat-item"><span>📋</span><p><strong>Tabela de atendimentos</strong> — Horário, nome da paciente, telefone, procedimento, valor e status (Pago / Pendente)</p></div>
+              <div class="feat-item"><span>💰</span><p><strong>Totais</strong> — Total recebido (pago), total pendente e total geral do dia</p></div>
+              <div class="feat-item"><span>📉</span><p><strong>Comissão e Líquido</strong> — Exibidos apenas quando a comissão foi configurada no passo anterior</p></div>
+            </div>
+            <div class="warn-box">
+              <span>ℹ️</span>
+              <p>O fechamento considera apenas atendimentos com status <strong>Confirmado</strong> ou <strong>Realizado</strong>. Agendamentos cancelados não entram no cálculo.</p>
+            </div>
+          </div>
+
+          <div class="sub">
+            <h4>Imprimir ou salvar como PDF</h4>
+            <p>Clique em <strong>🖨️ Imprimir PDF</strong> para abrir o diálogo de impressão do seu dispositivo. Selecione <em>"Salvar como PDF"</em> (disponível nativamente no iOS, Android e todos os computadores) para guardar o relatório do dia em formato PDF.</p>
+          </div>
+
+          <div class="sub">
+            <h4>Compartilhar pelo WhatsApp</h4>
+            <p>Clique em <strong>💬 WhatsApp</strong> para abrir as opções de envio:</p>
+            <div class="feat-list" style="margin-top:8px">
+              <div class="feat-item"><span>👤</span><p><strong>Meu próprio número</strong> (padrão) — Envia para o número cadastrado no seu perfil. Útil para guardar o resumo do dia na sua conversa com você mesmo.</p></div>
+              <div class="feat-item"><span>📲</span><p><strong>Outro número</strong> — Digite qualquer número de WhatsApp. Útil para enviar para uma sócia, secretária ou parceiro.</p></div>
+            </div>
+            <p style="margin-top:10px">O WhatsApp abre com o resumo completo do dia já formatado em texto, pronto para enviar com um toque.</p>
           </div>
         </div>
       </section>

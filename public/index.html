@@ -582,6 +582,59 @@ tr.drag-over{border-top:2.5px solid var(--rose)!important}
     display:flex!important;flex-direction:column!important
   }
 }
+/* ── Fechamento do Dia ─────────────────────────────────────────────────── */
+.fech-btn-wrap{padding:12px 16px 20px;display:none}
+.fech-btn{width:100%;padding:13px 20px;border:none;border-radius:var(--r-md);background:var(--rose);color:#fff;font-family:'Nunito',sans-serif;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 16px rgba(155,77,106,.28);transition:var(--tr)}
+.fech-btn:active{transform:scale(.98)}
+.fech-overlay{position:fixed;inset:0;background:rgba(26,18,20,.68);z-index:9995;display:none;align-items:flex-end;justify-content:center;animation:fadeIn .2s ease}
+.fech-sheet{background:#fff;border-radius:var(--r-lg) var(--r-lg) 0 0;padding:20px 20px 36px;width:100%;max-width:520px;max-height:92vh;overflow-y:auto;animation:slideUp .3s ease}
+.fech-handle{width:38px;height:4px;background:var(--border);border-radius:4px;margin:0 auto 18px}
+.fech-ttl{font-size:17px;font-weight:800;color:var(--dark);margin-bottom:3px}
+.fech-sub{font-size:12px;color:var(--text-light);margin-bottom:20px}
+.fech-choice-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:0}
+.fech-choice{border:2px solid var(--border);border-radius:var(--r-md);padding:16px 12px;text-align:center;cursor:pointer;background:var(--cream);transition:var(--tr);display:flex;flex-direction:column;align-items:center;gap:5px}
+.fech-choice.active{border-color:var(--rose);background:var(--rose-light)}
+.fech-choice-icon{font-size:1.6rem}
+.fech-choice-label{font-size:14px;font-weight:800;color:var(--dark)}
+.fech-choice-desc{font-size:11px;color:var(--text-light)}
+.fech-choice.active .fech-choice-label{color:var(--rose)}
+.fech-pct-area{margin-top:16px;display:flex;align-items:center;gap:10px}
+.fech-pct-input{flex:1;border:1.5px solid var(--border);border-radius:var(--r-sm);padding:10px 14px;font-size:1.1rem;font-weight:700;font-family:'Nunito',sans-serif;color:var(--dark);background:#fff;text-align:center;font-variant-numeric:tabular-nums}
+.fech-pct-label{font-size:13px;color:var(--text-light);font-weight:600;white-space:nowrap}
+.fr-header{background:var(--rose);color:#fff;border-radius:var(--r-md);padding:16px;margin-bottom:16px}
+.fr-tenant{font-size:15px;font-weight:800}
+.fr-date{font-size:12px;opacity:.85;margin-top:3px}
+.fr-city-tag{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.22);border-radius:50px;padding:3px 10px;font-size:11px;font-weight:700;margin-top:8px}
+.fr-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.fr-table{width:100%;border-collapse:collapse;font-size:12px;min-width:360px}
+.fr-table th{background:var(--rose-light);color:var(--rose);padding:7px 8px;text-align:left;font-weight:700;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em}
+.fr-table th:last-child,.fr-table td:last-child{text-align:right}
+.fr-table td{padding:8px 8px;border-bottom:1px solid var(--border-light);color:var(--dark);vertical-align:middle}
+.fr-table tr:last-child td{border-bottom:none}
+.fr-name{font-weight:700;font-size:12px}
+.fr-phone{font-size:10.5px;color:var(--text-light)}
+.fr-val{font-variant-numeric:tabular-nums;font-weight:700;color:var(--gold)}
+.fr-paid{background:var(--success-bg);color:var(--success);font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:50px;white-space:nowrap}
+.fr-pend{background:var(--warn-bg);color:var(--warn);font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:50px;white-space:nowrap}
+.fr-totals{background:var(--cream);border:1px solid var(--border-light);border-radius:var(--r-md);padding:14px;margin-top:14px}
+.fr-trow{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:13px;color:var(--text-light)}
+.fr-trow strong{color:var(--dark)}
+.fr-trow.big{font-weight:800;font-size:15px;color:var(--dark);border-top:1px solid var(--border);margin-top:8px;padding-top:12px}
+.fr-trow.comm{color:var(--rose);font-weight:700}
+.fr-trow.net{color:var(--success);font-weight:800;font-size:16px}
+.fr-tval{font-variant-numeric:tabular-nums}
+.fr-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.fr-btn-print{padding:12px;border-radius:var(--r-md);background:#EFF6FF;color:#2563EB;border:1.5px solid #BFDBFE;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;font-family:'Nunito',sans-serif}
+.fr-btn-wpp{padding:12px;border-radius:var(--r-md);background:#DCFCE7;color:#16a34a;border:1.5px solid #86efac;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;font-family:'Nunito',sans-serif}
+.fr-wpp-opts{margin-top:14px;border:1.5px solid var(--border-light);border-radius:var(--r-md);padding:14px;background:#fff}
+.fr-wpp-opts label{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;color:var(--dark)}
+.fr-wpp-opts label+label{margin-top:8px}
+.fr-wpp-custom-row{display:flex;gap:8px;margin-top:10px;align-items:center}
+.fr-wpp-custom-inp{flex:1;border:1.5px solid var(--border);border-radius:var(--r-sm);padding:9px 12px;font-size:13px;font-family:'Nunito',sans-serif;color:var(--dark)}
+.fr-wpp-send-btn{padding:9px 16px;border-radius:var(--r-sm);background:#25D366;color:#fff;border:none;font-size:13px;font-weight:700;cursor:pointer;font-family:'Nunito',sans-serif;white-space:nowrap}
+#fech-print-area{display:none}
+@media print{body>*:not(#fech-print-area){display:none!important}#fech-print-area{display:block!important;position:static!important}.fech-no-print{display:none!important}@page{size:A4;margin:20mm}.fr-header{background:var(--rose)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+/* ── fim Fechamento ────────────────────────────────────────────────────── */
 </style>
 <script>
 // Pre-load branding — runs before body renders to prevent color flash AND loading screen wrong name
@@ -962,6 +1015,10 @@ tr.drag-over{border-top:2.5px solid var(--rose)!important}
               <div class="agenda-table-wrap" style="overflow-x:auto"><table><thead><tr><th>Data / Hora</th><th>Cliente</th><th>Procedimento</th><th>Cidade</th><th>Valor</th><th>Status</th><th>Pago</th><th>Ações</th></tr></thead><tbody id="agenda-body"></tbody></table></div>
               <div class="appt-cards" id="appt-cards"></div>
               <div class="pag-wrap hidden" id="agenda-pag"></div>
+              <!-- FECHAMENTO DO DIA -->
+              <div class="fech-btn-wrap" id="fech-btn-wrap">
+                <button class="fech-btn" onclick="abrirFechamento()">📋 Fechamento do Dia</button>
+              </div>
             </div>
           </div>
           <!-- SEC: LIBERAR DATAS -->
@@ -10909,6 +10966,369 @@ async function mapaDeleteItem(itemId) {
     toast('Atendimento removido.', 'ok');
   } catch(e) { toast(e.message, 'error'); }
 }
+</script>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     FECHAMENTO DO DIA — Modais
+     ═══════════════════════════════════════════════════════════════════════ -->
+
+<!-- MODAL 1: Comissão -->
+<div id="fech-overlay-comissao" class="fech-overlay" onclick="if(event.target===this)fecharFechamento('comissao')">
+  <div class="fech-sheet">
+    <div class="fech-handle"></div>
+    <div class="fech-ttl">📋 Fechamento do Dia</div>
+    <div class="fech-sub" id="fech-modal-info"></div>
+    <div style="font-size:13px;font-weight:700;color:var(--dark);margin-bottom:12px">Vai calcular comissão hoje?</div>
+    <div class="fech-choice-row">
+      <div class="fech-choice active" id="fech-nao" onclick="selecionarComissao(false)">
+        <span class="fech-choice-icon">🙅‍♀️</span>
+        <span class="fech-choice-label">Não</span>
+        <span class="fech-choice-desc">Sem comissão</span>
+      </div>
+      <div class="fech-choice" id="fech-sim" onclick="selecionarComissao(true)">
+        <span class="fech-choice-icon">💰</span>
+        <span class="fech-choice-label">Sim</span>
+        <span class="fech-choice-desc">Calcular comissão</span>
+      </div>
+    </div>
+    <div class="fech-pct-area" id="fech-pct-area" style="display:none">
+      <input class="fech-pct-input" type="number" id="fech-pct" value="30" min="1" max="100" placeholder="30">
+      <span class="fech-pct-label">% sobre o total</span>
+    </div>
+    <button class="btn btn-primary" style="margin-top:18px;width:100%" onclick="confirmarFechamento()">Ver Relatório →</button>
+    <button class="btn btn-secondary" style="margin-top:8px;width:100%" onclick="fecharFechamento('comissao')">Cancelar</button>
+  </div>
+</div>
+
+<!-- MODAL 2: Relatório -->
+<div id="fech-overlay-relatorio" class="fech-overlay" onclick="if(event.target===this)fecharFechamento('relatorio')">
+  <div class="fech-sheet">
+    <div class="fech-handle"></div>
+    <!-- Cabeçalho -->
+    <div class="fr-header">
+      <div class="fr-tenant" id="fr-tenant"></div>
+      <div class="fr-date" id="fr-date-label"></div>
+      <div class="fr-city-tag">📍 <span id="fr-city"></span></div>
+    </div>
+    <!-- Tabela de atendimentos -->
+    <div class="fr-table-wrap">
+      <table class="fr-table">
+        <thead>
+          <tr>
+            <th>Hora</th>
+            <th>Paciente</th>
+            <th>Procedimento</th>
+            <th>Valor</th>
+            <th>Situação</th>
+          </tr>
+        </thead>
+        <tbody id="fr-tbody"></tbody>
+      </table>
+    </div>
+    <!-- Totalizadores -->
+    <div class="fr-totals">
+      <div class="fr-trow"><span>Total de atendimentos</span><span class="fr-tval"><strong id="fr-count"></strong></span></div>
+      <div class="fr-trow"><span>Recebido (pago)</span><span class="fr-tval" style="color:var(--success)" id="fr-pago"></span></div>
+      <div class="fr-trow"><span>Pendente</span><span class="fr-tval" style="color:var(--warn)" id="fr-pend"></span></div>
+      <div class="fr-trow big"><span>Total do dia</span><span class="fr-tval" id="fr-total"></span></div>
+      <div class="fr-trow comm" id="fr-comm-row" style="display:none;margin-top:8px">
+        <span>Comissão (<span id="fr-comm-pct"></span>%)</span>
+        <span class="fr-tval" id="fr-comm-val"></span>
+      </div>
+      <div class="fr-trow net" id="fr-liq-row" style="display:none">
+        <span>Líquido profissional</span>
+        <span class="fr-tval" id="fr-liq-val"></span>
+      </div>
+    </div>
+    <!-- Ações -->
+    <div class="fr-actions fech-no-print">
+      <button class="fr-btn-print" onclick="imprimirFechamento()">🖨️ Imprimir PDF</button>
+      <button class="fr-btn-wpp" onclick="toggleFechWppOpts()">💬 WhatsApp</button>
+    </div>
+    <!-- Opções de WhatsApp -->
+    <div class="fr-wpp-opts fech-no-print" id="fr-wpp-opts" style="display:none">
+      <div style="font-size:12px;font-weight:700;color:var(--dark);margin-bottom:10px">📤 Enviar para:</div>
+      <label>
+        <input type="radio" name="fech_wpp_dest" value="self" checked onchange="toggleFechWppCustomInput(false)">
+        Meu próprio número (<span id="fr-wpp-mynum"></span>)
+      </label>
+      <label>
+        <input type="radio" name="fech_wpp_dest" value="custom" onchange="toggleFechWppCustomInput(true)">
+        Outro número
+      </label>
+      <div class="fr-wpp-custom-row" id="fr-wpp-custom-row" style="display:none">
+        <input class="fr-wpp-custom-inp" type="tel" id="fr-wpp-custom-num" placeholder="(00) 00000-0000">
+        <button class="fr-wpp-send-btn" onclick="compartilharWppFechamento(true)">Enviar</button>
+      </div>
+      <button class="fr-wpp-send-btn" style="width:100%;margin-top:12px;padding:11px;border-radius:var(--r-md)" id="fr-wpp-self-btn" onclick="compartilharWppFechamento(false)">💬 Abrir WhatsApp</button>
+    </div>
+    <button class="btn btn-secondary fech-no-print" style="margin-top:12px;width:100%" onclick="fecharFechamento('relatorio')">✕ Fechar</button>
+  </div>
+</div>
+
+<!-- Área de impressão (oculta na tela, visível ao imprimir) -->
+<div id="fech-print-area"></div>
+
+<script>
+// ── Fechamento do Dia ─────────────────────────────────────────────────────
+
+function abrirFechamento() {
+  const ativos = (_agendaAllData || []).filter(a => a.status === 'confirmed' || a.status === 'realizado');
+  if (!ativos.length) {
+    showToast('Nenhum atendimento confirmado ou realizado no filtro atual.', 'warn');
+    return;
+  }
+  const fd = document.getElementById('fl-date').value;
+  const fc = document.getElementById('fl-city').value;
+  const dateLabel = fd ? fmtDate(fd) : fmtDate(new Date().toISOString().slice(0,10));
+  const cityName  = fc ? (CITIES.find(c=>String(c.id)===fc)?.name || fc) : 'Todas as cidades';
+  document.getElementById('fech-modal-info').textContent = dateLabel + ' · ' + cityName + ' · ' + ativos.length + ' atendimento(s)';
+  // Reset estado
+  selecionarComissao(false);
+  document.getElementById('fech-pct').value = 30;
+  const ov = document.getElementById('fech-overlay-comissao');
+  ov.style.display = 'flex';
+}
+
+function fecharFechamento(which) {
+  if (!which || which === 'comissao') document.getElementById('fech-overlay-comissao').style.display = 'none';
+  if (!which || which === 'relatorio') {
+    document.getElementById('fech-overlay-relatorio').style.display = 'none';
+    document.getElementById('fr-wpp-opts').style.display = 'none';
+  }
+}
+
+function selecionarComissao(tem) {
+  document.getElementById('fech-nao').classList.toggle('active', !tem);
+  document.getElementById('fech-sim').classList.toggle('active', tem);
+  document.getElementById('fech-pct-area').style.display = tem ? 'flex' : 'none';
+}
+
+function confirmarFechamento() {
+  const temComissao = document.getElementById('fech-sim').classList.contains('active');
+  const pct = temComissao ? (parseFloat(document.getElementById('fech-pct').value) || 0) : 0;
+
+  const ativos = (_agendaAllData || [])
+    .filter(a => a.status === 'confirmed' || a.status === 'realizado')
+    .sort((a, b) => String(a.st).localeCompare(String(b.st)));
+
+  const fd = document.getElementById('fl-date').value;
+  const fc = document.getElementById('fl-city').value;
+  const dateLabel  = fd ? fmtDate(fd) : fmtDate(new Date().toISOString().slice(0,10));
+  const cityName   = fc ? (CITIES.find(c=>String(c.id)===fc)?.name || fc) : 'Todas as cidades';
+  const tenantName = window._tenantConfig?.business_name || PROF.name || 'Belle Planner';
+
+  // Totais (considera pagamento parcial)
+  let totalPago = 0, totalPend = 0;
+  ativos.forEach(a => {
+    const preco = parseFloat(a.price) || 0;
+    if (a.paid) {
+      totalPago += preco;
+    } else if (a.is_partial && parseFloat(a.partial_amount) > 0) {
+      const parcial = parseFloat(a.partial_amount);
+      totalPago += parcial;
+      totalPend += (preco - parcial);
+    } else {
+      totalPend += preco;
+    }
+  });
+  const totalGeral  = totalPago + totalPend;
+  const comissaoVal = temComissao ? (totalGeral * pct / 100) : 0;
+  const liquido     = totalGeral - comissaoVal;
+
+  // Linhas da tabela
+  document.getElementById('fr-tbody').innerHTML = ativos.map(a => {
+    const preco = parseFloat(a.price) || 0;
+    let val, statusEl;
+    if (a.paid) {
+      val = preco;
+      statusEl = '<span class="fr-paid">✓ Pago</span>';
+    } else if (a.is_partial && parseFloat(a.partial_amount) > 0) {
+      val = preco;
+      statusEl = '<span class="fr-pend" style="color:var(--warn)">◑ Parcial</span>';
+    } else {
+      val = preco;
+      statusEl = '<span class="fr-pend">⏳ Pend.</span>';
+    }
+    const phone = (a.phone||'').replace(/\D/g,'');
+    const phoneLabel = phone ? fmtPhone(a.phone) : '—';
+    return `<tr>
+      <td>${String(a.st||'').slice(0,5)}</td>
+      <td><div class="fr-name">${a.name||'—'}</div><div class="fr-phone">${phoneLabel}</div></td>
+      <td style="max-width:120px;font-size:11.5px">${a.proc_name||'—'}</td>
+      <td class="fr-val">${fmtCurr(val)}</td>
+      <td>${statusEl}</td>
+    </tr>`;
+  }).join('');
+
+  // Cabeçalho
+  document.getElementById('fr-tenant').textContent = '🌸 ' + tenantName;
+  document.getElementById('fr-date-label').textContent = 'Fechamento de ' + dateLabel;
+  document.getElementById('fr-city').textContent = cityName;
+
+  // Totais
+  document.getElementById('fr-count').textContent = ativos.length;
+  document.getElementById('fr-pago').textContent  = fmtCurr(totalPago);
+  document.getElementById('fr-pend').textContent  = fmtCurr(totalPend);
+  document.getElementById('fr-total').textContent = fmtCurr(totalGeral);
+
+  // Comissão
+  const commRow = document.getElementById('fr-comm-row');
+  const liqRow  = document.getElementById('fr-liq-row');
+  if (temComissao) {
+    document.getElementById('fr-comm-pct').textContent = pct;
+    document.getElementById('fr-comm-val').textContent  = '− ' + fmtCurr(comissaoVal);
+    document.getElementById('fr-liq-val').textContent   = fmtCurr(liquido);
+    commRow.style.display = 'flex';
+    liqRow.style.display  = 'flex';
+  } else {
+    commRow.style.display = 'none';
+    liqRow.style.display  = 'none';
+  }
+
+  // Número próprio na UI de WhatsApp
+  const profPhone = PROF.phone ? fmtPhone(PROF.phone) : '(não cadastrado)';
+  document.getElementById('fr-wpp-mynum').textContent = profPhone;
+
+  // Guarda dados para WhatsApp
+  window._fechData = { tenantName, dateLabel, cityName, ativos, totalPago, totalPend, totalGeral, pct, comissaoVal, liquido, temComissao };
+
+  // Prepara área de impressão
+  _buildFechPrintArea(window._fechData);
+
+  // Troca modais
+  fecharFechamento('comissao');
+  document.getElementById('fech-overlay-relatorio').style.display = 'flex';
+}
+
+function _buildFechPrintArea(d) {
+  const rows = d.ativos.map(a => {
+    const val = parseFloat(a.price) || 0;
+    let statusPrint;
+    if (a.paid) statusPrint = '✓ Pago';
+    else if (a.is_partial && parseFloat(a.partial_amount) > 0) statusPrint = '◑ Parcial';
+    else statusPrint = '⏳ Pend.';
+    return `<tr>
+      <td>${String(a.st||'').slice(0,5)}</td>
+      <td><strong>${a.name||'—'}</strong><br><small style="color:#888">${a.phone ? fmtPhone(a.phone) : '—'}</small></td>
+      <td>${a.proc_name||'—'}</td>
+      <td style="text-align:right;font-weight:700">${fmtCurr(val)}</td>
+      <td style="text-align:right">${statusPrint}</td>
+    </tr>`;
+  }).join('');
+
+  let commRows = '';
+  if (d.temComissao) {
+    commRows = `
+      <tr><td colspan="4" style="padding-top:8px"><strong style="color:#9B4D6A">Comissão (${d.pct}%)</strong></td><td style="text-align:right;color:#9B4D6A;font-weight:700">− ${fmtCurr(d.comissaoVal)}</td></tr>
+      <tr><td colspan="4"><strong style="color:#16a34a;font-size:14pt">Líquido profissional</strong></td><td style="text-align:right;color:#16a34a;font-weight:800;font-size:14pt">${fmtCurr(d.liquido)}</td></tr>`;
+  }
+
+  document.getElementById('fech-print-area').innerHTML = `
+    <div style="font-family:Arial,sans-serif;padding:0;color:#111">
+      <div style="text-align:center;padding-bottom:16px;border-bottom:2px solid #9B4D6A;margin-bottom:20px">
+        <div style="font-size:20pt;font-weight:800;color:#9B4D6A">🌸 ${d.tenantName}</div>
+        <div style="font-size:13pt;font-weight:700;margin-top:4px">Fechamento do Dia</div>
+        <div style="font-size:10pt;color:#666;margin-top:4px">${d.dateLabel} · ${d.cityName} · Gerado em ${new Date().toLocaleString('pt-BR')}</div>
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:10pt">
+        <thead>
+          <tr style="background:#F5E8EE">
+            <th style="padding:7px 8px;text-align:left;color:#9B4D6A;border-bottom:1px solid #E8D5DE">Hora</th>
+            <th style="padding:7px 8px;text-align:left;color:#9B4D6A;border-bottom:1px solid #E8D5DE">Paciente</th>
+            <th style="padding:7px 8px;text-align:left;color:#9B4D6A;border-bottom:1px solid #E8D5DE">Procedimento</th>
+            <th style="padding:7px 8px;text-align:right;color:#9B4D6A;border-bottom:1px solid #E8D5DE">Valor</th>
+            <th style="padding:7px 8px;text-align:right;color:#9B4D6A;border-bottom:1px solid #E8D5DE">Status</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+        <tfoot>
+          <tr style="border-top:1px solid #E8D5DE"><td colspan="3" style="padding:8px 8px 4px"><strong>Total de atendimentos</strong></td><td colspan="2" style="text-align:right;padding:8px 8px 4px;font-weight:700">${d.ativos.length}</td></tr>
+          <tr><td colspan="3" style="padding:3px 8px"><span style="color:#2D7D52">Recebido (pago)</span></td><td colspan="2" style="text-align:right;padding:3px 8px;color:#2D7D52;font-weight:700">${fmtCurr(d.totalPago)}</td></tr>
+          <tr><td colspan="3" style="padding:3px 8px"><span style="color:#C47A30">Pendente</span></td><td colspan="2" style="text-align:right;padding:3px 8px;color:#C47A30;font-weight:700">${fmtCurr(d.totalPend)}</td></tr>
+          <tr style="border-top:2px solid #9B4D6A"><td colspan="3" style="padding:10px 8px"><strong style="font-size:12pt">Total do dia</strong></td><td colspan="2" style="text-align:right;padding:10px 8px;font-weight:800;font-size:12pt">${fmtCurr(d.totalGeral)}</td></tr>
+          ${commRows}
+        </tfoot>
+      </table>
+      <div style="margin-top:24px;padding-top:12px;border-top:1px solid #E8D5DE;color:#aaa;font-size:8pt;text-align:center">
+        Belle Planner — Gestão para Profissionais de Estética &nbsp;·&nbsp; Documento gerado automaticamente
+      </div>
+    </div>`;
+}
+
+function imprimirFechamento() {
+  window.print();
+}
+
+function toggleFechWppOpts() {
+  const el = document.getElementById('fr-wpp-opts');
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+  // Reseta para "meu próprio número"
+  const radios = document.querySelectorAll('input[name="fech_wpp_dest"]');
+  if (radios.length) radios[0].checked = true;
+  toggleFechWppCustomInput(false);
+}
+
+function toggleFechWppCustomInput(show) {
+  document.getElementById('fr-wpp-custom-row').style.display = show ? 'flex' : 'none';
+  document.getElementById('fr-wpp-self-btn').style.display  = show ? 'none' : 'block';
+}
+
+function compartilharWppFechamento(custom) {
+  const d = window._fechData;
+  if (!d) return;
+
+  const linhas = d.ativos.map(a => {
+    const val = parseFloat(a.price) || 0;
+    const pago = a.paid ? '✓' : '⏳';
+    return `${String(a.st||'').slice(0,5)} · ${a.name}\n  ${a.proc_name} — ${fmtCurr(val)} ${pago}`;
+  }).join('\n');
+
+  let msg = `📋 *Fechamento do Dia*\n`;
+  msg += `🌸 ${d.tenantName}\n`;
+  msg += `📅 ${d.dateLabel} · ${d.cityName}\n\n`;
+  msg += `━━━━━━━━━━━━━━━\n`;
+  msg += linhas + '\n';
+  msg += `━━━━━━━━━━━━━━━\n`;
+  msg += `📊 ${d.ativos.length} atendimento(s)\n`;
+  msg += `💚 Recebido: ${fmtCurr(d.totalPago)}\n`;
+  msg += `⏳ Pendente: ${fmtCurr(d.totalPend)}\n`;
+  msg += `💰 Total: ${fmtCurr(d.totalGeral)}`;
+  if (d.temComissao) {
+    msg += `\n📉 Comissão (${d.pct}%): ${fmtCurr(d.comissaoVal)}`;
+    msg += `\n✅ Líquido: ${fmtCurr(d.liquido)}`;
+  }
+
+  let phone = '';
+  if (custom) {
+    phone = (document.getElementById('fr-wpp-custom-num').value || '').replace(/\D/g,'');
+    if (phone.length < 10) { showToast('Digite um número de WhatsApp válido', 'warn'); return; }
+    if (!phone.startsWith('55')) phone = '55' + phone;
+  } else {
+    phone = (PROF.phone||'').replace(/\D/g,'');
+    if (!phone) { showToast('Número da profissional não cadastrado. Use "Outro número".', 'warn'); return; }
+    if (!phone.startsWith('55')) phone = '55' + phone;
+  }
+
+  window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg), '_blank');
+}
+
+// Exibe/oculta o botão Fechamento junto com o carregamento da agenda
+(function() {
+  // O botão aparece sempre que a seção agenda está ativa
+  document.addEventListener('DOMContentLoaded', function() {
+    // Monkey-patch renderAgendaPage para mostrar/ocultar o botão
+    const _oriPage = window.renderAgendaPage;
+    if (_oriPage) {
+      window.renderAgendaPage = function(page) {
+        _oriPage(page);
+        const wrap = document.getElementById('fech-btn-wrap');
+        if (wrap) wrap.style.display = (_agendaAllData && _agendaAllData.length > 0) ? 'block' : 'none';
+      };
+    }
+  });
+})();
+// ── fim Fechamento do Dia ─────────────────────────────────────────────────
 </script>
 
 </body>
