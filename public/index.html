@@ -11113,9 +11113,10 @@ function confirmarFechamento() {
     .sort((a, b) => String(a.st).localeCompare(String(b.st)));
 
   const fd = document.getElementById('fl-date').value;
-  const fc = document.getElementById('fl-city').value;
   const dateLabel  = fd ? fmtDate(fd) : fmtDate(new Date().toISOString().slice(0,10));
-  const cityName   = fc ? (CITIES.find(c=>String(c.id)===fc)?.name || fc) : 'Todas as cidades';
+  // Cidade: derivada dos agendamentos ativos, não do filtro
+  const cidadesAtivos = [...new Set(ativos.map(a => a.city_name).filter(Boolean))];
+  const cityName = cidadesAtivos.length > 0 ? cidadesAtivos.join(', ') : '';
   const tenantName = window._tenantConfig?.business_name || PROF.name || 'Belle Planner';
 
   // Totais (considera pagamento parcial)
@@ -11165,6 +11166,7 @@ function confirmarFechamento() {
   document.getElementById('fr-tenant').textContent = '🌸 ' + tenantName;
   document.getElementById('fr-date-label').textContent = 'Fechamento de ' + dateLabel;
   document.getElementById('fr-city').textContent = cityName;
+  document.querySelector('.fr-city-tag').style.display = cityName ? '' : 'none';
 
   // Totais
   document.getElementById('fr-count').textContent = ativos.length;
@@ -11229,7 +11231,7 @@ function _buildFechPrintArea(d) {
       <div style="text-align:center;padding-bottom:16px;border-bottom:2px solid #9B4D6A;margin-bottom:20px">
         <div style="font-size:20pt;font-weight:800;color:#9B4D6A">🌸 ${d.tenantName}</div>
         <div style="font-size:13pt;font-weight:700;margin-top:4px">Fechamento do Dia</div>
-        <div style="font-size:10pt;color:#666;margin-top:4px">${d.dateLabel} · ${d.cityName} · Gerado em ${new Date().toLocaleString('pt-BR')}</div>
+        <div style="font-size:10pt;color:#666;margin-top:4px">${d.dateLabel}${d.cityName ? ' · ' + d.cityName : ''} · Gerado em ${new Date().toLocaleString('pt-BR')}</div>
       </div>
       <table style="width:100%;border-collapse:collapse;font-size:10pt">
         <thead>
@@ -11286,7 +11288,7 @@ function compartilharWppFechamento(custom) {
 
   let msg = `📋 *Fechamento do Dia*\n`;
   msg += `🌸 ${d.tenantName}\n`;
-  msg += `📅 ${d.dateLabel} · ${d.cityName}\n\n`;
+  msg += `📅 ${d.dateLabel}${d.cityName ? ' · ' + d.cityName : ''}\n\n`;
   msg += `━━━━━━━━━━━━━━━\n`;
   msg += linhas + '\n';
   msg += `━━━━━━━━━━━━━━━\n`;
