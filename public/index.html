@@ -633,7 +633,7 @@ tr.drag-over{border-top:2.5px solid var(--rose)!important}
 .fr-wpp-custom-inp{flex:1;border:1.5px solid var(--border);border-radius:var(--r-sm);padding:9px 12px;font-size:13px;font-family:'Nunito',sans-serif;color:var(--dark)}
 .fr-wpp-send-btn{padding:9px 16px;border-radius:var(--r-sm);background:#25D366;color:#fff;border:none;font-size:13px;font-weight:700;cursor:pointer;font-family:'Nunito',sans-serif;white-space:nowrap}
 #fech-print-area{display:none}
-@media print{body>*:not(#fech-print-area){display:none!important}#fech-print-area{display:block!important;position:static!important}.fech-no-print{display:none!important}@page{size:A4;margin:20mm}.fr-header{background:var(--rose)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media print{*{visibility:hidden!important}#fech-print-area{display:block!important;visibility:visible!important;position:fixed!important;top:0;left:0;width:100%;background:#fff;z-index:99999}#fech-print-area *{visibility:visible!important}@page{size:A4;margin:20mm}}
 /* ── fim Fechamento ────────────────────────────────────────────────────── */
 </style>
 <script>
