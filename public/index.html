@@ -3092,8 +3092,13 @@ function renderReview() {
         if(!p.price) return '—';
         const promo=BK.promo;
         if(promo && p.pt==='fixed' && promoAppliesToProc(promo, p.id)){
-          const disc=calcDiscounted(Number(p.price),Number(promo.discount));
-          return `<span style="text-decoration:line-through;opacity:.55;font-size:11px">R$ ${Number(p.price).toLocaleString('pt-BR')}</span> <strong>R$ ${disc.toLocaleString('pt-BR',{minimumFractionDigits:2})}</strong><br><span style="font-size:10px;color:var(--rose)">${promo.name} · ${Number(promo.discount).toFixed(0)}% off</span>`;
+          const promoPrice = getPromoPrice(promo, p.id, p.price);
+          if(promoPrice !== null && promoPrice !== Number(p.price)){
+            const discLabel = promo.type === 'fixed_price'
+              ? '🌸 ' + promo.name
+              : Number(promo.discount).toFixed(0) + '% off';
+            return `<span style="text-decoration:line-through;opacity:.55;font-size:11px">R$ ${Number(p.price).toLocaleString('pt-BR')}</span> <strong>R$ ${promoPrice.toLocaleString('pt-BR',{minimumFractionDigits:2})}</strong><br><span style="font-size:10px;color:var(--rose)">${discLabel}</span>`;
+          }
         }
         return fmtPrice(p);
       })()}
