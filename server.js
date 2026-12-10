@@ -371,6 +371,10 @@ async function createTenantSchema(schemaName) {
     for (const sql of tables) {
       await client.query(sql);
     }
+    // Colunas de pagamento parcial: o tenant novo já nasce completo (antes só o initDB as
+    // adicionava, e só no próximo restart). IF NOT EXISTS = seguro para rodar repetidamente.
+    await client.query(`ALTER TABLE appointments ADD COLUMN IF NOT EXISTS is_partial BOOLEAN NOT NULL DEFAULT FALSE`);
+    await client.query(`ALTER TABLE appointments ADD COLUMN IF NOT EXISTS partial_amount DECIMAL(10,2) DEFAULT NULL`);
     console.log(`[DB] Schema "${schemaName}" criado com todas as tabelas.`);
   } finally {
     client.release();
@@ -4708,6 +4712,48 @@ app.get('/api/revenue/cockpit', requireAdmin, async (req, res) => {
        ORDER BY yr`
     );
     res.json({ year, months: rows, available_years: years.map(r => r.yr) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ── Fechamento Anual: dados enxutos do ano (somente leitura) ─────────────────
+// Devolve atendimentos e despesas do ano pedido e do ano anterior (para comparação),
+// mais a 1ª data de cada cliente (para separar "novos" de "já eram clientes").
+// O cálculo dos totais é feito no painel, com a mesma lógica do relatório impresso.
+app.get('/api/revenue/annual-data', requireAdmin, async (req, res) => {
+  const year = /^\d{4}$/.test(String(req.query.year || '')) ? String(req.query.year) : yearBrasilia();
+  const prev = String(parseInt(year, 10) - 1);
+  try {
+    await autoCompleteAppointments();
+    const CK = `COALESCE(NULLIF(regexp_replace(COALESCE(phone,''),'\\D','','g'),''), 'n:'||lower(trim(COALESCE(name,''))))`;
+    const [ap, ex, fs, yrs] = await Promise.all([
+      req.db(
+        `SELECT id, to_char(date,'YYYY-MM-DD') AS date, name, phone, ${CK} AS ck,
+                COALESCE(NULLIF(TRIM(proc_name),''),'(sem procedimento)') AS proc_name,
+                COALESCE(NULLIF(TRIM(city_name),''),'(sem cidade)') AS city_name,
+                COALESCE(price,0)::float8 AS price, status,
+                COALESCE(paid,FALSE) AS paid, COALESCE(is_partial,FALSE) AS is_partial,
+                COALESCE(partial_amount,0)::float8 AS partial_amount
+           FROM appointments
+          WHERE to_char(date,'YYYY') IN ($1,$2) AND status IN ('confirmed','realizado','cancelled')
+          ORDER BY date, st`, [year, prev]),
+      req.db(
+        `SELECT category, description, amount::float8 AS amount, to_char(expense_date,'YYYY-MM-DD') AS expense_date
+           FROM expenses WHERE to_char(expense_date,'YYYY') IN ($1,$2) ORDER BY expense_date`, [year, prev]),
+      req.db(
+        `SELECT ${CK} AS ck, to_char(MIN(date),'YYYY-MM-DD') AS first_date
+           FROM appointments WHERE status IN ('confirmed','realizado')
+          GROUP BY ck HAVING bool_or(to_char(date,'YYYY')=$1)`, [year]),
+      req.db(
+        `SELECT DISTINCT to_char(date,'YYYY') AS yr FROM appointments
+          WHERE status IN ('confirmed','realizado') ORDER BY yr`),
+    ]);
+    const first_seen = {};
+    fs.rows.forEach(r => { first_seen[r.ck] = r.first_date; });
+    res.json({
+      year, today: todayBrasilia(),
+      appts: ap.rows, expenses: ex.rows, first_seen,
+      available_years: yrs.rows.map(r => r.yr),
+    });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

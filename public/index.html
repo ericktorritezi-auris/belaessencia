@@ -942,6 +942,7 @@ tr.drag-over{border-top:2.5px solid var(--rose)!important}
           <div class="nav-item" id="nav-receivables" onclick="showSec('receivables')"><span class="nav-icon">📋</span> Contas a Receber</div>
           <div class="nav-item" id="nav-expenses" onclick="showSec('expenses')"><span class="nav-icon">💸</span> Contas a Pagar</div>
           <div class="nav-item" id="nav-summary-fin" onclick="showSec('summary-fin')"><span class="nav-icon">📊</span> Resumo Financeiro</div>
+          <div class="nav-item" id="nav-annual" onclick="showSec('annual')"><span class="nav-icon">📘</span> Fechamento Anual</div>
         </div>
         <div style="margin-top:2px">
           <div class="nav-sec-ttl">Marketing</div>
@@ -1734,6 +1735,14 @@ tr.drag-over{border-top:2.5px solid var(--rose)!important}
                 <button class="btn btn-primary" onclick="saveExpense()">Salvar</button>
               </div>
             </div>
+          </div>
+
+          <!-- SEC: FECHAMENTO ANUAL -->
+          <div id="sec-annual" class="hidden">
+            <div class="tbl-head"><div class="tbl-ttl">Fechamento Anual</div></div>
+            <p class="fa-lead">Balancete completo do ano: faturamento, recebido, despesas, mês a mês, procedimentos, cidades e clientes. Escolha o ano e gere o relatório.</p>
+            <div class="fa-bar"><label for="fa-year">Ano</label><select class="fs" id="fa-year" onchange="faLoad(this.value)"></select><span id="fa-note" class="fa-note"></span></div>
+            <div id="fa-body"><div class="fa-empty">Carregando…</div></div>
           </div>
 
           <!-- SEC: PROMOÇÕES -->
@@ -3432,12 +3441,12 @@ async function initAdmin() {
 
 const SEC_TITLES={
   agenda:'Agenda',manual:'Agenda Manual',retro:'Agenda Retroativa','tatica':'Agenda Tática',blocked:'Bloquear Datas','avail':'Disponibilidade',released:'Liberar Datas',nps:'NPS — Satisfação',
-  revenue:'Receita',cockpit:'Cockpit Financeiro',receivables:'Contas a Receber',expenses:'Contas a Pagar','summary-fin':'Resumo Financeiro',promos:'Promoções',commem:'Datas Comemorativas',webpush:'Web Push',
+  revenue:'Receita',cockpit:'Cockpit Financeiro',receivables:'Contas a Receber',expenses:'Contas a Pagar','summary-fin':'Resumo Financeiro',annual:'Fechamento Anual',promos:'Promoções',commem:'Datas Comemorativas',webpush:'Web Push',
   cities:'Cidades',schedules:'Configuração de Horários',report:'Agendamentos',historico:'Histórico de Atividades',lembretes:'Lembretes',
   procs:'Procedimentos','cert-config':'Certificados',profile:'Perfil & Senha',lgpd:'Log LGPD',backup:'Backup',
   mapa:'Mapa de Atendimento',consult:'Consultar Datas'
 };
-const ALL_SECS = ['agenda','manual','retro','tatica','blocked','released','avail','consult','report','historico','lembretes','nps','revenue','cockpit','receivables','expenses','summary-fin','promos','commem','webpush','cities','schedules','procs','cert-config','profile','lgpd','backup','mapa'];
+const ALL_SECS = ['agenda','manual','retro','tatica','blocked','released','avail','consult','report','historico','lembretes','nps','revenue','cockpit','receivables','expenses','summary-fin','annual','promos','commem','webpush','cities','schedules','procs','cert-config','profile','lgpd','backup','mapa'];
 
 function showSec(name){
   if (name === 'profile') renderBiometricProfileCard();
@@ -3456,6 +3465,7 @@ function showSec(name){
   if(name==='receivables')  initReceivables();
   if(name==='expenses')     initExpenses();
   if(name==='summary-fin')  initSummaryFin();
+  if(name==='annual')       initAnnual();
   if(name==='lgpd') initLgpd();
   if(name==='mapa') initMapa();
   if(name==='released'){renderReleased();renderReleasedSlots();renderReleaseCityCheckboxes()}
@@ -10117,6 +10127,407 @@ async function resetBiometric() {
 </div>
 
 <!-- POPUP COCKPIT MONTH DETAIL -->
+<!-- Fechamento Anual: pendências de pagamento -->
+<style>
+/* ── Fechamento Anual (v-novo) ───────────────────────────────────────────── */
+.fa-lead{font-size:13px;color:var(--text-light);line-height:1.5;margin:0 0 14px}
+.fa-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:16px}
+.fa-bar label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--text-light)}
+.fa-note{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:#FEF0E0;color:#B5651D}
+.fa-note.done{background:#E8F5EE;color:#2D7D52}
+.fa-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+@media(min-width:760px){.fa-kpis{grid-template-columns:repeat(4,1fr)}}
+.fa-k{background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 14px;min-width:0}
+.fa-k small{display:block;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--text-light);margin-bottom:4px}
+.fa-k strong{display:block;font-size:19px;font-weight:800;color:var(--dark);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fa-k strong.pos{color:#2D7D52}.fa-k strong.neg{color:#C4564A}
+.fa-k span{display:block;font-size:11.5px;color:var(--text-light);margin-top:2px}
+.fa-h{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.09em;color:var(--text-light);margin:0 0 8px}
+.fa-checks{list-style:none;margin:0 0 18px;padding:0;display:flex;flex-direction:column;gap:8px}
+.fa-checks li{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid var(--border);border-left:4px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.45}
+.fa-checks li.warn{border-left-color:#C47A30}.fa-checks li.ok{border-left-color:#2D7D52}
+.fa-checks .chip{flex:0 0 auto;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;padding:3px 8px;border-radius:99px;background:var(--cream);color:var(--rose);margin-top:1px}
+.fa-checks li.warn .chip{background:#FEF0E0;color:#B5651D}.fa-checks li.ok .chip{background:#E8F5EE;color:#2D7D52}
+.fa-checks .txt{flex:1;min-width:0}
+.fa-checks em{display:block;font-style:normal;font-size:12px;color:var(--text-light);margin-top:2px}
+.fa-link{margin-top:8px;display:inline-block;background:#C47A30;color:#fff;border:0;border-radius:8px;padding:9px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.fa-gen{background:var(--rose);color:#fff;border:0;border-radius:12px;padding:14px 22px;font:inherit;font-size:15px;font-weight:800;cursor:pointer;width:100%;max-width:340px;box-shadow:0 4px 16px rgba(155,77,106,.3)}
+.fa-gen[disabled]{opacity:.5;cursor:not-allowed}
+.fa-hint{font-size:12px;color:var(--text-light);margin-top:8px;line-height:1.5}
+.fa-empty{background:#fff;border:1px dashed var(--border);border-radius:12px;padding:22px;text-align:center;color:var(--text-light);font-size:13.5px}
+/* modal de pendentes */
+.fa-card{background:#fff;border-radius:16px;width:100%;max-width:680px;max-height:92vh;display:flex;flex-direction:column;position:relative;overflow:hidden}
+@media(max-width:600px){.fa-card{max-height:100vh;height:100%;border-radius:0}#fa-pend-overlay{padding:0}}
+.fa-mh{padding:16px 48px 12px 16px;border-bottom:1px solid var(--border)}
+.fa-mh h3{margin:0;font-size:17px;color:var(--dark)}
+.fa-mh p{margin:3px 0 0;font-size:12.5px;color:var(--text-light);line-height:1.45}
+.fa-x{position:absolute;top:10px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:var(--cream);cursor:pointer;font-size:15px}
+.fa-sel{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:700;background:#FBF7F9}
+.fa-sel input,.fa-row input[type=checkbox]{width:20px;height:20px;accent-color:var(--rose);flex:0 0 auto}
+.fa-list{overflow-y:auto;flex:1;padding:6px 0}
+.fa-row{padding:10px 16px;border-bottom:1px solid #F3E6EC}
+.fa-r1{display:flex;gap:10px;align-items:flex-start}
+.fa-info{flex:1;min-width:0}
+.fa-info b{display:block;font-size:13.5px;color:var(--dark);overflow-wrap:anywhere}
+.fa-info span{display:block;font-size:12px;color:var(--text-light);line-height:1.45;overflow-wrap:anywhere}
+.fa-val{font-weight:800;font-size:13.5px;color:var(--dark);white-space:nowrap}
+.fa-acts{display:flex;gap:8px;margin:8px 0 0 30px;flex-wrap:wrap}
+.fa-b{border:0;border-radius:8px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.fa-b.pay{background:#2D7D52;color:#fff}.fa-b.part{background:var(--cream);color:var(--rose);border:1px solid var(--border)}
+.fa-b[disabled]{opacity:.5}
+.fa-prow{display:flex;gap:8px;margin:8px 0 0 30px;align-items:center;flex-wrap:wrap}
+.fa-prow input{width:130px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:14px}
+.fa-foot{padding:12px 16px;border-top:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff}
+.fa-foot .fa-b.bulk{background:var(--rose);color:#fff;flex:1 1 220px;padding:12px 14px}
+.fa-foot .fa-b.ghost{background:var(--cream);color:var(--dark)}
+.fa-foot .fa-b.bulk[disabled]{background:#D9C7CF}
+.fa-done{padding:30px 16px;text-align:center;color:#2D7D52;font-weight:700}
+#fa-pend-overlay{z-index:9100}#toast{z-index:9200}
+</style>
+<div id="fa-pend-overlay" class="pm-overlay hidden" onclick="if(event.target===this)faClosePend()">
+  <div class="fa-card" role="dialog" aria-modal="true" aria-labelledby="fa-pend-title">
+    <button type="button" class="fa-x" onclick="faClosePend()" aria-label="Fechar">✕</button>
+    <div class="fa-mh"><h3 id="fa-pend-title">Atendimentos sem pagamento marcado</h3><p id="fa-pend-sub"></p></div>
+    <div id="fa-pend-body" style="display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden"></div>
+    <div class="fa-foot" id="fa-pend-foot"></div>
+  </div>
+</div>
+<script>
+/* ═══ Fechamento Anual ═══ painel + modal de pendentes + relatório A4 ═══════════ */
+(function(){
+'use strict';
+var MONTHS=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+var MS=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+var WD=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+var CATS=[['aluguel','Aluguel'],['comissao','Comissão'],['combustivel','Combustível'],['alimentacao','Alimentação'],['pedagio','Pedágio'],['outro','Outro']];
+var CATKEYS=CATS.map(function(c){return c[0]});
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function brl(v){return 'R$ '+(Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function num(v){return (Number(v)||0).toLocaleString('pt-BR')}
+function pct(v,d){d=d==null?1:d;return (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%'}
+function fdate(s){return s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):''}
+function mil(v){return v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':String(v)}
+function ratio(a,b){return b>0?a/b*100:0}
+function share(v,t){return t>0?pct(v/t*100):'—'}
+function dash(v){return v?brl(v):'—'}
+function delta(cur,prev,py){if(!prev)return '';var d=(cur-prev)/prev*100;return (d>=0?'▲':'▼')+' '+pct(Math.abs(d))+' vs '+py}
+function r2(v){return Math.round(v*100)/100}
+
+/* ── estado ── */
+var RAW=null, YEAR=null, CACHE={}, CTX={biz:'',prof:'',logo:'',today:''};
+function recv(a){return a.paid?a.price:(a.partial?a.pamt:0)}
+
+/* ── cálculo (mesma lógica da demo aprovada) ── */
+function prep(raw){
+  var appts=raw.appts.map(function(a){return {id:a.id,date:a.date,ck:a.ck,client:a.name||'(sem nome)',phone:a.phone||'',proc:a.proc_name,city:a.city_name,price:Number(a.price)||0,status:a.status,paid:!!a.paid,partial:!!a.is_partial,pamt:Number(a.partial_amount)||0}});
+  var exps=raw.expenses.map(function(e){return {cat:CATKEYS.indexOf(e.category)>=0?e.category:'outro',date:e.expense_date,amt:Number(e.amount)||0,desc:e.description||''}});
+  return {appts:appts,exps:exps,first:raw.first_seen||{},today:raw.today};
+}
+function agg(y,P,noPrev){
+  var ys=String(y), ongoing=P.today.slice(0,4)===ys, cm=ongoing?+P.today.slice(5,7):12;
+  var all=P.appts.filter(function(a){return a.date.slice(0,4)===ys}), ap=all.filter(function(a){return a.status!=='cancelled'});
+  var M=[];for(var i=0;i<12;i++)M.push({m:i+1,n:0,fat:0,rec:0,exp:0,ec:0,cat:{}});
+  ap.forEach(function(a){var o=M[+a.date.slice(5,7)-1];o.n++;o.fat+=a.price;o.rec+=recv(a)});
+  var ex=P.exps.filter(function(e){return e.date.slice(0,4)===ys}), EC={};CATKEYS.forEach(function(k){EC[k]={n:0,v:0}});
+  ex.forEach(function(e){var o=M[+e.date.slice(5,7)-1];o.exp+=e.amt;o.ec++;o.cat[e.cat]=(o.cat[e.cat]||0)+e.amt;EC[e.cat].n++;EC[e.cat].v+=e.amt});
+  var fat=0,rec=0,exp=0,paidN=0;ap.forEach(function(a){fat+=a.price;rec+=recv(a);if(a.price>0)paidN++});ex.forEach(function(e){exp+=e.amt});
+  var Pm={};ap.forEach(function(a){var o=Pm[a.proc]||(Pm[a.proc]={n:a.proc,qtd:0,fat:0});o.qtd++;o.fat+=a.price});
+  var procs=Object.keys(Pm).map(function(k){return Pm[k]}).sort(function(a,b){return b.fat-a.fat||b.qtd-a.qtd});
+  var C={};ap.forEach(function(a){var o=C[a.ck]||(C[a.ck]={ck:a.ck,name:a.client,phone:a.phone,atend:0,total:0,last:''});o.atend++;o.total+=a.price;if(a.date>=o.last){o.last=a.date;if(a.client)o.name=a.client;if(a.phone)o.phone=a.phone}});
+  var clients=Object.keys(C).map(function(k){return C[k]}).sort(function(a,b){return b.total-a.total||b.atend-a.atend||(a.name<b.name?-1:1)});
+  var novos=noPrev?0:clients.filter(function(c){var f=P.first[c.ck];return f&&f.slice(0,4)===ys}).length;
+  var CT={};ap.forEach(function(a){var o=CT[a.city]||(CT[a.city]={n:a.city,atend:0,pn:0,fat:0,rec:0,m:[0,0,0,0,0,0,0,0,0,0,0,0]});o.atend++;o.pn+=a.price>0?1:0;o.fat+=a.price;o.rec+=recv(a);o.m[+a.date.slice(5,7)-1]+=a.price});
+  var cities=Object.keys(CT).map(function(k){return CT[k]}).sort(function(a,b){return b.fat-a.fat||b.atend-a.atend});
+  var W=[];for(i=0;i<7;i++)W.push({name:WD[i],n:0,fat:0});
+  ap.forEach(function(a){var w=W[new Date(a.date+'T12:00:00').getDay()];w.n++;w.fat+=a.price});
+  var wd=W.slice().sort(function(a,b){return b.fat-a.fat||b.n-a.n})[0];
+  var act=M.filter(function(m){return m.n>0&&m.m<=cm});
+  var best=act.slice().sort(function(a,b){return b.fat-a.fat})[0];
+  var worst=act.filter(function(m){return !(ongoing&&m.m===cm)}).sort(function(a,b){return a.fat-b.fat})[0];
+  var unpaidList=ap.filter(function(a){return a.status==='realizado'&&!a.paid&&!a.partial&&a.price>0}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
+  var hasPrev=!noPrev&&P.appts.some(function(a){return a.date.slice(0,4)===String(y-1)&&a.status!=='cancelled'});
+  var prev=hasPrev?agg(y-1,P,true):null;
+  var outros=ex.filter(function(e){return e.cat==='outro'}).sort(function(a,b){return b.amt-a.amt}).slice(0,5);
+  var uv=0;unpaidList.forEach(function(a){uv+=a.price});
+  return {y:y,M:M,ap:ap,fat:fat,rec:rec,pend:fat-rec,exp:exp,res:rec-exp,proj:fat-exp,n:ap.length,paidN:paidN,ticket:paidN?fat/paidN:0,canc:all.length-ap.length,zero:ap.length-paidN,
+    procs:procs,clients:clients,novos:novos,antigos:clients.length-novos,voltaram:clients.filter(function(c){return c.atend>=2}).length,cities:cities,wd:wd,best:best,worst:worst,EC:EC,ex:ex,prev:prev,
+    unpaid:{n:unpaidList.length,v:uv,list:unpaidList},semDesp:M.filter(function(m){return m.n>0&&m.ec===0&&m.m<=cm}),ongoing:ongoing,cm:cm,outros:outros};
+}
+function A(y){return CACHE[y]||(CACHE[y]=agg(y,RAWP))}
+var RAWP=null;
+function invalidate(){CACHE={};RAWP=prep(RAW)}
+
+/* ── conferências ── */
+function checks(a){
+  var L=[],t=fdate(RAWP.today);
+  L.push(a.unpaid.n>0?['warn','Atenção',a.unpaid.n+(a.unpaid.n===1?' atendimento já realizado sem pagamento marcado (':' atendimentos já realizados sem pagamento marcado (')+brl(a.unpaid.v)+').','Marque o pagamento para o valor recebido ficar correto.','pend']:['ok','Ok','Todos os atendimentos realizados têm o pagamento marcado.','']);
+  L.push(a.semDesp.length?['warn','Atenção','Sem despesas lançadas em: '+a.semDesp.map(function(m){return MS[m.m-1]}).join(', ')+'.','Lance aluguel, combustível, alimentação e demais gastos em Contas a Pagar para o balancete ficar completo.']:['ok','Ok','Todos os meses com atendimento têm despesas lançadas.','']);
+  var c=a.EC.comissao;L.push(c.n===0?['warn','Atenção','Nenhuma comissão lançada no ano.','Se você paga comissão, lance em Contas a Pagar na categoria Comissão para ela aparecer no resultado.']:['ok','Ok','Comissão lançada: '+brl(c.v)+' em '+c.n+(c.n===1?' lançamento.':' lançamentos.'),'']);
+  if(a.zero)L.push(['info','Info',a.zero+(a.zero===1?' atendimento sem valor (retorno ou avaliação) fica fora do ticket médio.':' atendimentos sem valor (retornos e avaliações) ficam fora do ticket médio.'),'']);
+  if(a.canc)L.push(['info','Info',a.canc+(a.canc===1?' atendimento cancelado não entra em nenhum total.':' atendimentos cancelados não entram em nenhum total.'),'']);
+  if(a.ongoing)L.push(['info','Info','Ano em andamento: o relatório mostra a posição de hoje ('+t+'). Agendamentos futuros entram como a receber.','']);
+  return L;
+}
+
+/* ── painel ── */
+function $(id){return document.getElementById(id)}
+function body(h){var b=$('fa-body');if(b)b.innerHTML=h}
+function renderPanel(){
+  var a=A(YEAR), note=$('fa-note');
+  if(note){note.textContent=a.ongoing?'Ano em andamento · dados até '+fdate(RAWP.today):'Ano encerrado';note.className='fa-note'+(a.ongoing?'':' done')}
+  if(!a.n&&!a.ex.length){body('<div class="fa-empty">Não há atendimentos nem despesas lançados em '+esc(YEAR)+'. Escolha outro ano.</div>');return}
+  var h='<div class="fa-kpis">'+
+   '<div class="fa-k"><small>Faturamento</small><strong>'+brl(a.fat)+'</strong><span>'+num(a.n)+(a.n===1?' atendimento':' atendimentos')+'</span></div>'+
+   '<div class="fa-k"><small>Recebido</small><strong>'+brl(a.rec)+'</strong><span>'+pct(ratio(a.rec,a.fat))+' do faturamento</span></div>'+
+   '<div class="fa-k"><small>Despesas</small><strong>'+brl(a.exp)+'</strong><span>'+a.ex.length+(a.ex.length===1?' lançamento':' lançamentos')+'</span></div>'+
+   '<div class="fa-k"><small>Resultado do ano</small><strong class="'+(a.res>=0?'pos':'neg')+'">'+brl(a.res)+'</strong><span>recebido − despesas</span></div></div>'+
+   '<div class="fa-h">Antes de fechar, confira</div><ul class="fa-checks">'+
+   checks(a).map(function(c){return '<li class="'+c[0]+'"><span class="chip">'+c[1]+'</span><div class="txt">'+esc(c[2])+(c[3]?'<em>'+esc(c[3])+'</em>':'')+
+     (c[4]==='pend'?'<button type="button" class="fa-link" onclick="faOpenPend()">'+(a.unpaid.n===1?'Ver o atendimento e marcar pagamento':'Ver os '+a.unpaid.n+' atendimentos e marcar pagamento')+'</button>':'')+'</div></li>'}).join('')+'</ul>'+
+   (a.n?'<button type="button" class="fa-gen" onclick="faGenerate()">📘 Gerar Fechamento '+esc(YEAR)+'</button>'+
+   '<div class="fa-hint">O relatório abre em uma nova janela, pronto para imprimir ou salvar em PDF, com capa e uma seção por página.</div>':
+   '<div class="fa-empty">Sem atendimentos neste ano: não há o que fechar além das despesas.</div>');
+  body(h);
+}
+function fillYears(list){
+  var sel=$('fa-year');if(!sel)return;
+  var set={};(list||[]).forEach(function(y){set[y]=1});set[String(YEAR)]=1;
+  var ys=Object.keys(set).sort().reverse();
+  sel.innerHTML=ys.map(function(y){return '<option value="'+y+'">'+y+'</option>'}).join('');sel.value=String(YEAR);
+}
+var SEQ=0;
+function fetchData(y){return GET('/api/revenue/annual-data'+(y?'?year='+encodeURIComponent(y):''))}
+function load(y,quiet){
+  var my=++SEQ;
+  if(!quiet||!RAW)body('<div class="fa-empty">Carregando o ano…</div>');
+  return fetchData(y).then(function(d){
+    if(my!==SEQ)return;
+    RAW=d;YEAR=d.year;invalidate();fillYears(d.available_years);renderPanel();
+  }).catch(function(e){if(my!==SEQ)return;body('<div class="fa-empty">Não foi possível carregar o fechamento: '+esc(e.message||e)+'</div>')});
+}
+window.initAnnual=function(){load(YEAR||undefined,true);};
+window.faLoad=function(y){load(y)};
+
+/* ── modal de pendentes ── */
+var SEL={}, PARTIAL_OPEN=null, BULK_CONFIRM=false, BUSY=false;
+function pendList(){return A(YEAR).unpaid.list}
+function applyLocal(id,kind,amt){
+  var r=RAW.appts.find(function(x){return x.id===id});if(!r)return;
+  if(kind==='paid'){r.paid=true;r.is_partial=false;r.partial_amount=0}else{r.paid=false;r.is_partial=true;r.partial_amount=amt}
+  try{if(typeof _receivablesData!=='undefined'){var q=_receivablesData.find(function(x){return x.id===id});if(q){if(kind==='paid'){q.paid=true;q.is_partial=false;q.partial_amount=null}else{q.paid=false;q.is_partial=true;q.partial_amount=amt}}}}catch(e){}
+}
+function renderPend(){
+  var L=pendList(), box=$('fa-pend-body'), a=A(YEAR);
+  var sel=L.filter(function(x){return SEL[x.id]});var sv=0;sel.forEach(function(x){sv+=x.price});
+  $('fa-pend-sub').textContent=L.length?(L.length+(L.length===1?' atendimento realizado sem pagamento · ':' atendimentos realizados sem pagamento · ')+brl(a.unpaid.v)+' · '+YEAR):'Nenhuma pendência em '+YEAR;
+  if(!L.length){box.innerHTML='<div class="fa-done">✅ Tudo certo! Todos os atendimentos realizados de '+esc(YEAR)+' têm o pagamento marcado.</div>';$('fa-pend-foot').innerHTML='<button type="button" class="fa-b ghost" onclick="faClosePend()">Fechar</button>';return}
+  box.innerHTML='<div class="fa-sel"><input type="checkbox" id="fa-all" '+(sel.length===L.length?'checked':'')+' onchange="faSelAll(this.checked)"><label for="fa-all" style="flex:1;cursor:pointer">Selecionar todos</label><span style="font-weight:600;color:var(--text-light);font-size:12px">'+sel.length+' selecionado'+(sel.length===1?'':'s')+'</span></div><div class="fa-list">'+
+   L.map(function(x){var open=PARTIAL_OPEN===x.id;
+    return '<div class="fa-row"><div class="fa-r1"><input type="checkbox" aria-label="Selecionar" '+(SEL[x.id]?'checked':'')+' data-id="'+esc(x.id)+'" onchange="faSel(this.dataset.id,this.checked)"><div class="fa-info"><b>'+esc(x.client)+'</b><span>'+fdate(x.date)+' · '+esc(x.proc)+'</span><span>'+esc(x.city)+(x.phone?' · '+esc(x.phone):'')+'</span></div><div class="fa-val">'+brl(x.price)+'</div></div>'+
+     '<div class="fa-acts"><button type="button" class="fa-b pay" '+(BUSY?'disabled':'')+' data-id="'+esc(x.id)+'" onclick="faPay(this.dataset.id)">✅ Pago</button><button type="button" class="fa-b part" '+(BUSY?'disabled':'')+' data-id="'+esc(x.id)+'" onclick="faPartialToggle(this.dataset.id)">Pagou parte</button></div>'+
+     (open?'<div class="fa-prow"><input type="number" inputmode="decimal" step="0.01" min="0" id="fa-pv" placeholder="Valor recebido"><button type="button" class="fa-b pay" '+(BUSY?'disabled':'')+' data-id="'+esc(x.id)+'" onclick="faPartialSave(this.dataset.id)">Salvar</button></div>':'')+'</div>'}).join('')+'</div>';
+  var f='';
+  if(BULK_CONFIRM&&sel.length){f='<div style="flex:1 1 100%;font-size:13px;font-weight:700;color:var(--dark)">Marcar '+sel.length+(sel.length===1?' atendimento':' atendimentos')+' ('+brl(sv)+') como pagos?</div><button type="button" class="fa-b bulk" '+(BUSY?'disabled':'')+' onclick="faBulkDo()">Sim, marcar como pagos</button><button type="button" class="fa-b ghost" onclick="faBulkCancel()">Voltar</button>'}
+  else{f='<button type="button" class="fa-b bulk" '+(sel.length?'':'disabled')+' onclick="faBulkAsk()">'+(sel.length?'Marcar '+sel.length+' selecionado'+(sel.length===1?'':'s')+' como pago'+(sel.length===1?'':'s')+' ('+brl(sv)+')':'Selecione para marcar vários de uma vez')+'</button><button type="button" class="fa-b ghost" onclick="faClosePend()">Fechar</button>'}
+  $('fa-pend-foot').innerHTML=f;
+}
+window.faOpenPend=function(){SEL={};PARTIAL_OPEN=null;BULK_CONFIRM=false;$('fa-pend-overlay').classList.remove('hidden');renderPend()};
+window.faClosePend=function(){$('fa-pend-overlay').classList.add('hidden');renderPanel()};
+window.faSel=function(id,on){if(on)SEL[id]=true;else delete SEL[id];BULK_CONFIRM=false;renderPend()};
+window.faSelAll=function(on){SEL={};if(on)pendList().forEach(function(x){SEL[x.id]=true});BULK_CONFIRM=false;renderPend()};
+window.faPartialToggle=function(id){PARTIAL_OPEN=PARTIAL_OPEN===id?null:id;renderPend();if(PARTIAL_OPEN){var i=$('fa-pv');if(i)i.focus()}};
+function after(){invalidate();renderPend();renderPanel()}
+window.faPay=function(id){
+  if(BUSY)return;BUSY=true;renderPend();
+  PATCH('/api/appointments/'+id+'/paid',{paid:true}).then(function(){applyLocal(id,'paid');delete SEL[id];PARTIAL_OPEN=null;showToast('✅ Marcado como pago','ok')})
+   .catch(function(e){showToast(e.message||'Erro ao marcar pagamento','error')}).then(function(){BUSY=false;after()});
+};
+window.faPartialSave=function(id){
+  var x=pendList().find(function(r){return r.id===id});var v=parseFloat(String(($('fa-pv')||{}).value||'').replace(',','.'));
+  if(!x)return;
+  if(!(v>0)){showToast('Informe o valor recebido.','warn');return}
+  if(v>=x.price){showToast('O valor é igual ou maior que o do atendimento: use "Pago".','warn');return}
+  if(BUSY)return;BUSY=true;renderPend();
+  PATCH('/api/appointments/'+id+'/partial',{is_partial:true,partial_amount:v}).then(function(){applyLocal(id,'partial',v);delete SEL[id];PARTIAL_OPEN=null;showToast('Pagamento parcial de '+brl(v)+' registrado','ok')})
+   .catch(function(e){showToast(e.message||'Erro ao registrar pagamento parcial','error')}).then(function(){BUSY=false;after()});
+};
+window.faBulkAsk=function(){if(Object.keys(SEL).length){BULK_CONFIRM=true;renderPend()}};
+window.faBulkCancel=function(){BULK_CONFIRM=false;renderPend()};
+window.faBulkDo=function(){
+  if(BUSY)return;var ids=pendList().filter(function(x){return SEL[x.id]}).map(function(x){return x.id});if(!ids.length)return;
+  BUSY=true;renderPend();var ok=0,fail=0;
+  ids.reduce(function(p,id){return p.then(function(){return PATCH('/api/appointments/'+id+'/paid',{paid:true}).then(function(){applyLocal(id,'paid');delete SEL[id];ok++}).catch(function(){fail++})})},Promise.resolve())
+   .then(function(){BUSY=false;BULK_CONFIRM=false;PARTIAL_OPEN=null;showToast(fail?(ok+' marcados; '+fail+' não puderam ser marcados. Tente novamente.'):('✅ '+ok+(ok===1?' atendimento marcado como pago':' atendimentos marcados como pagos')),fail?'warn':'ok');after()});
+};
+
+/* ── relatório A4 ── */
+function H(t,s){return '<h2>'+t+'</h2><div class="sub">'+s+'</div>'}
+function ini(n){var p=String(n||'').trim().split(/\s+/).filter(Boolean);return esc((p.length>1?p[0][0]+p[p.length-1][0]:(p[0]||'B').slice(0,2)).toUpperCase())}
+function sCapa(a){var y=a.y;
+  var logo=CTX.logo?'<div class="logo"><img src="'+esc(CTX.logo)+'" alt=""></div>':'<div class="logo">'+ini(CTX.biz)+'</div>';
+  return '<section class="sheet cover"><div class="in">'+logo+'<div class="biz">'+esc(CTX.biz)+'</div>'+(CTX.prof?'<div class="prof">'+esc(CTX.prof)+'</div>':'')+
+   '<div class="ttl"><small>Balancete anual</small><h1>Fechamento<br><em>'+y+'</em></h1><div class="rule"></div><div class="per">Período: 01/01/'+y+' a 31/12/'+y+'<br>'+(a.ongoing?'Ano em andamento · posição em '+fdate(CTX.today):'Ano encerrado')+'<br>Emitido em '+fdate(CTX.today)+'</div></div>'+
+   '<div class="ix"><span>Resumo e balancete</span><span>Mês a mês</span><span>Procedimentos</span><span>Cidades</span><span>Clientes</span><span>Relação de clientes</span><span>Despesas</span><span>Notas e critérios</span></div><div class="bp">Gerado pelo Belle Planner</div></div></section>'}
+function sResumo(a){var p=a.prev,py=a.y-1;
+  function d(c,pv){return p?'<i>'+delta(c,pv,py)+'</i>':''}
+  function row(t,v,cls){return '<tr'+(cls?' class="'+cls+'"':'')+'><td'+(cls?'':' class="in"')+'>'+t+'</td><td class="r">'+v+'</td></tr>'}
+  var cat=CATS.map(function(c){return '<tr><td class="in">'+c[1]+'</td><td class="r">'+dash(a.EC[c[0]].v)+'</td></tr>'}).join('');
+  var b=a.best,pr=a.procs[0],cl=a.clients[0],ci=a.cities[0];
+  return H('Resumo do ano','Balancete de '+a.y+(a.ongoing?' · posição em '+fdate(CTX.today):''))+
+  '<div class="tiles t3"><div class="tile"><small>Faturamento</small><b>'+brl(a.fat)+'</b>'+d(a.fat,p&&p.fat)+'</div><div class="tile"><small>Recebido</small><b>'+brl(a.rec)+'</b>'+d(a.rec,p&&p.rec)+'</div>'+
+  '<div class="tile hero"><small>Resultado do ano</small><b>'+brl(a.res)+'</b><i>recebido − despesas · margem '+pct(ratio(a.res,a.rec))+'</i></div></div>'+
+  '<div class="tiles t5" style="margin-top:8px"><div class="tile"><small>Atendimentos</small><b>'+num(a.n)+'</b></div><div class="tile"><small>Ticket médio</small><b>'+brl(a.ticket)+'</b></div><div class="tile"><small>Taxa de recebimento</small><b>'+pct(ratio(a.rec,a.fat))+'</b></div><div class="tile"><small>Clientes atendidos</small><b>'+num(a.clients.length)+'</b></div><div class="tile"><small>Cancelamentos</small><b>'+num(a.canc)+'</b></div></div>'+
+  '<h3>Balancete</h3><table class="bal"><tbody><tr class="sec"><td colspan="2">Receitas</td></tr>'+
+  row('<b>Faturamento do ano</b> (atendimentos confirmados e realizados)','<b>'+brl(a.fat)+'</b>','')+row('Recebido (pagos e pagamentos parciais)',brl(a.rec))+row('A receber (pendente)',brl(a.pend))+
+  '<tr class="sec"><td colspan="2">Despesas (Contas a Pagar)</td></tr>'+cat+row('Total de despesas',brl(a.exp),'tot')+
+  '<tr class="sec"><td colspan="2">Resultado</td></tr>'+row('Resultado do ano (recebido − despesas)','<span class="'+(a.res>=0?'pos':'neg')+'">'+brl(a.res)+'</span>','key')+row('Resultado projetado (se receber tudo o que está pendente)',brl(a.proj))+'</tbody></table>'+
+  '<h3>Destaques do ano</h3><div class="tiles" style="grid-template-columns:repeat(5,1fr)">'+
+  '<div class="tile gold name"><small>Mês</small><b>'+(b?MONTHS[b.m-1]:'—')+'</b><i>'+(b?brl(b.fat):'')+'</i></div>'+
+  '<div class="tile gold name"><small>Procedimento</small><b>'+esc(pr.n)+'</b><i>'+brl(pr.fat)+'</i></div>'+
+  '<div class="tile gold name"><small>Cidade</small><b>'+esc(ci.n)+'</b><i>'+brl(ci.fat)+'</i></div>'+
+  '<div class="tile gold name"><small>Cliente</small><b>'+esc(cl.name)+'</b><i>'+brl(cl.total)+'</i></div>'+
+  '<div class="tile gold name"><small>Dia da semana</small><b>'+a.wd.name+'</b><i>'+brl(a.wd.fat)+'</i></div></div>'}
+function chart(a){var W=680,Ht=210,L=46,B=22,T=12,pw=W-L-4,ph=Ht-B-T,mx=Math.max.apply(null,a.M.map(function(m){return Math.max(m.fat,m.exp)}).concat([1]));
+  var st=[500,1000,2000,2500,5000,10000,20000,50000,100000,200000,500000].filter(function(s){return mx/s<=5})[0]||1000000,top=Math.ceil(mx/st)*st;
+  function y(v){return T+ph-v/top*ph}var gw=pw/12,bw=Math.min(15,gw*.3),g='';
+  for(var v=0;v<=top;v+=st)g+='<line x1="'+L+'" x2="'+(W-4)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#EADBE1" stroke-width="'+(v?.6:1)+'"/><text x="'+(L-6)+'" y="'+(y(v)+3)+'" text-anchor="end" font-size="8" fill="#8A6B76">'+(v?mil(v):'0')+'</text>';
+  a.M.forEach(function(m,i){var cx=L+i*gw+gw/2,t1=m===a.best;
+    if(m.fat)g+='<rect x="'+(cx-bw-1)+'" y="'+y(m.fat)+'" width="'+bw+'" height="'+(y(0)-y(m.fat))+'" rx="1.5" fill="'+(t1?'#7B3050':'#B8788F')+'"/>';
+    if(m.exp)g+='<rect x="'+(cx+1)+'" y="'+y(m.exp)+'" width="'+bw+'" height="'+(y(0)-y(m.exp))+'" rx="1.5" fill="#D9B772"/>';
+    if(t1)g+='<text x="'+(cx-bw/2)+'" y="'+(y(m.fat)-4)+'" text-anchor="middle" font-size="8.5" font-weight="800" fill="#7B3050">'+mil(Math.round(m.fat))+'</text>';
+    g+='<text x="'+cx+'" y="'+(Ht-7)+'" text-anchor="middle" font-size="8.5" fill="'+(t1?'#7B3050':'#8A6B76')+'" font-weight="'+(t1?800:400)+'">'+MS[i]+'</text>'});
+  return '<svg viewBox="0 0 '+W+' '+Ht+'" width="100%" role="img" aria-label="Faturamento e despesas por mês">'+g+'</svg>'}
+function sMeses(a){var b=a.best,w=a.worst;
+  var rows=a.M.map(function(m){return '<tr'+(m===b?' class="best"':'')+'><td>'+MONTHS[m.m-1]+(m===b?' ★':'')+'</td><td class="r">'+(m.n||'—')+'</td><td class="r">'+dash(m.fat)+'</td><td class="r">'+dash(m.rec)+'</td><td class="r">'+dash(m.fat-m.rec)+'</td><td class="r">'+dash(m.exp)+'</td><td class="r '+(m.rec-m.exp<0?'neg':'')+'">'+(m.n||m.exp?brl(m.rec-m.exp):'—')+'</td></tr>'}).join('');
+  return H('Mês a mês','Faturamento, recebimentos e despesas de cada mês')+
+  '<div style="display:flex;gap:14px;font-size:8pt;color:#5E4650;margin-bottom:4px"><span><i style="display:inline-block;width:9px;height:9px;background:#B8788F;border-radius:2px;margin-right:5px"></i>Faturamento</span><span><i style="display:inline-block;width:9px;height:9px;background:#D9B772;border-radius:2px;margin-right:5px"></i>Despesas</span></div>'+chart(a)+
+  '<table style="margin-top:10px"><thead><tr><th>Mês</th><th class="r">Atend.</th><th class="r">Faturamento</th><th class="r">Recebido</th><th class="r">A receber</th><th class="r">Despesas</th><th class="r">Resultado</th></tr></thead><tbody>'+rows+
+  '<tr class="tot"><td>Total</td><td class="r">'+num(a.n)+'</td><td class="r">'+brl(a.fat)+'</td><td class="r">'+brl(a.rec)+'</td><td class="r">'+brl(a.pend)+'</td><td class="r">'+brl(a.exp)+'</td><td class="r">'+brl(a.res)+'</td></tr></tbody></table>'+
+  (b?'<div class="callout"><b>'+MONTHS[b.m-1]+'</b> foi o mês de destaque: '+brl(b.fat)+' em '+b.n+(b.n===1?' atendimento, ':' atendimentos, ')+share(b.fat,a.fat)+' do faturamento do ano.'+(w&&w!==b?' O mês mais fraco foi <b>'+MONTHS[w.m-1]+'</b>, com '+brl(w.fat)+'.':'')+'</div>':'')}
+var PR1=12,PRN=30;
+function sProcs(a){var out=[],P=a.procs,mx=P[0].fat||1,top=P[0],qt=P.slice().sort(function(x,y){return y.qtd-x.qtd})[0];
+  function trs(list,off){return list.map(function(p,i){return '<tr><td class="c mut">'+(off+i+1)+'</td><td class="tx" style="width:42%">'+esc(p.n)+'</td><td class="r">'+p.qtd+'</td><td class="r">'+(p.fat?brl(p.fat):'sem cobrança')+'</td><td class="r">'+share(p.fat,a.fat)+'</td><td class="r">'+(p.fat?brl(p.fat/p.qtd):'—')+'</td><td style="width:15%"><span class="bar" style="width:'+(p.fat/mx*100)+'%"></span></td></tr>'}).join('')}
+  var head='<thead><tr><th class="c">#</th><th>Procedimento</th><th class="r">Atend.</th><th class="r">Faturamento</th><th class="r">% do total</th><th class="r">Ticket</th><th></th></tr></thead>';
+  var tot='<tr class="tot"><td></td><td>Total</td><td class="r">'+num(a.n)+'</td><td class="r">'+brl(a.fat)+'</td><td class="r">100,0%</td><td class="r">'+brl(a.ticket)+'</td><td></td></tr>';
+  var first=P.slice(0,PR1),rest=P.slice(PR1),more=rest.length>0;
+  out.push(H('Procedimentos','Quanto cada procedimento faturou no ano')+
+   '<div class="tiles" style="grid-template-columns:1fr 1fr"><div class="tile gold name"><small>Procedimento que mais gerou receita</small><b>'+esc(top.n)+'</b><i>'+brl(top.fat)+' · '+share(top.fat,a.fat)+' do faturamento</i></div>'+
+   '<div class="tile gold name"><small>Procedimento mais realizado</small><b>'+esc(qt.n)+'</b><i>'+qt.qtd+(qt.qtd===1?' atendimento':' atendimentos')+(qt===top?'':' · faturou '+brl(qt.fat))+'</i></div></div>'+
+   '<h3>Faturamento por procedimento'+(more?' (continua na próxima página)':'')+'</h3><table>'+head+'<tbody>'+trs(first,0)+(more?'':tot)+'</tbody></table>'+
+   '<div class="callout soft">Os valores são faturamento (receita) por procedimento. O sistema não registra o custo de cada procedimento, por isso o lucro individual não é calculado.</div>');
+  for(var i=0;i<rest.length;i+=PRN){var chunk=rest.slice(i,i+PRN),last=i+PRN>=rest.length;
+   out.push(H('Procedimentos','Continuação')+'<table>'+head+'<tbody>'+trs(chunk,PR1+i)+(last?tot:'')+'</tbody></table>')}
+  return out}
+var CI1=6,CIN=30,CM=4;
+function sCidades(a){var out=[],c=a.cities,t=c[0],mx=t.fat||1;
+  var tk=c.slice().sort(function(x,y){return (y.pn?y.fat/y.pn:0)-(x.pn?x.fat/x.pn:0)})[0],qt=c.slice().sort(function(x,y){return y.atend-x.atend})[0];
+  function trs(list){return list.map(function(x){return '<tr'+(x===t?' class="best"':'')+'><td class="tx" style="width:26%">'+esc(x.n)+(x===t?' ★':'')+'</td><td class="r">'+x.atend+'</td><td class="r">'+brl(x.fat)+'</td><td class="r">'+brl(x.rec)+'</td><td class="r">'+brl(x.fat-x.rec)+'</td><td class="r">'+(x.pn?brl(x.fat/x.pn):'—')+'</td><td class="r">'+share(x.fat,a.fat)+'</td><td style="width:9%"><span class="bar g" style="width:'+(x.fat/mx*100)+'%"></span></td></tr>'}).join('')}
+  var head='<thead><tr><th>Cidade</th><th class="r">Atend.</th><th class="r">Faturamento</th><th class="r">Recebido</th><th class="r">A receber</th><th class="r">Ticket</th><th class="r">% total</th><th></th></tr></thead>';
+  var sum={a:0,f:0,r:0};c.forEach(function(x){sum.a+=x.atend;sum.f+=x.fat;sum.r+=x.rec});
+  var tot='<tr class="tot"><td>Total</td><td class="r">'+sum.a+'</td><td class="r">'+brl(sum.f)+'</td><td class="r">'+brl(sum.r)+'</td><td class="r">'+brl(sum.f-sum.r)+'</td><td class="r">'+brl(a.ticket)+'</td><td class="r">100,0%</td><td></td></tr>';
+  var first=c.slice(0,CI1),rest=c.slice(CI1),more=rest.length>0;
+  var mc=c.slice(0,CM),others=c.slice(CM),hasO=others.length>0;
+  var mr=a.M.map(function(m){var oth=0;others.forEach(function(x){oth+=x.m[m.m-1]});
+    return '<tr><td>'+MS[m.m-1]+'</td>'+mc.map(function(x){return '<td class="r">'+(x.m[m.m-1]?brl(x.m[m.m-1]):'—')+'</td>'}).join('')+(hasO?'<td class="r">'+(oth?brl(oth):'—')+'</td>':'')+'<td class="r"><b>'+(m.fat?brl(m.fat):'—')+'</b></td></tr>'}).join('');
+  var oth=0;others.forEach(function(x){oth+=x.fat});
+  out.push(H('Cidades','Onde você atendeu e quanto cada cidade trouxe em '+a.y)+
+   '<div class="tiles t4"><div class="tile gold name"><small>Cidade que mais gerou receita</small><b>'+esc(t.n)+'</b><i>'+brl(t.fat)+' · '+share(t.fat,a.fat)+'</i></div><div class="tile"><small>Cidades atendidas</small><b>'+c.length+'</b><i>'+num(a.n)+(a.n===1?' atendimento':' atendimentos')+'</i></div>'+
+   '<div class="tile name"><small>Mais atendimentos</small><b>'+esc(qt.n)+'</b><i>'+qt.atend+(qt.atend===1?' atendimento':' atendimentos')+'</i></div><div class="tile name"><small>Maior ticket médio</small><b>'+esc(tk.n)+'</b><i>'+(tk.pn?brl(tk.fat/tk.pn):'—')+' por atendimento</i></div></div>'+
+   '<h3>Faturamento por cidade'+(more?' (continua na próxima página)':'')+'</h3><table>'+head+'<tbody>'+trs(first)+(more?'':tot)+'</tbody></table>'+
+   '<h3>Faturamento mês a mês por cidade</h3><table class="fx"><thead><tr><th style="width:11%">Mês</th>'+mc.map(function(x){return '<th class="r">'+esc(x.n)+'</th>'}).join('')+(hasO?'<th class="r">Demais ('+others.length+')</th>':'')+'<th class="r">Total</th></tr></thead><tbody>'+mr+
+   '<tr class="tot"><td>Total</td>'+mc.map(function(x){return '<td class="r">'+brl(x.fat)+'</td>'}).join('')+(hasO?'<td class="r">'+brl(oth)+'</td>':'')+'<td class="r">'+brl(a.fat)+'</td></tr></tbody></table>'+
+   '<div class="callout"><b>'+esc(t.n)+'</b> foi a cidade que mais gerou receita: '+brl(t.fat)+' em '+t.atend+(t.atend===1?' atendimento, ':' atendimentos, ')+share(t.fat,a.fat)+' do faturamento do ano.</div>'+
+   '<div class="callout soft">As despesas não são lançadas por cidade, por isso o lucro de cada cidade não é calculado. Os valores acima são o faturamento e o recebido em cada cidade.</div>');
+  for(var i=0;i<rest.length;i+=CIN){var last=i+CIN>=rest.length;out.push(H('Cidades','Continuação')+'<table>'+head+'<tbody>'+trs(rest.slice(i,i+CIN))+(last?tot:'')+'</tbody></table>')}
+  return out}
+function sClientes(a){var cl=a.clients,top=cl.slice(0,10),mx=top[0].total||1,fq=cl.slice().sort(function(x,y){return y.atend-x.atend||y.total-x.total}).slice(0,5);
+  var tr=top.map(function(c,i){return '<tr><td class="c mut">'+(i+1)+'</td><td class="tx">'+esc(c.name)+'</td><td class="r">'+c.atend+'</td><td class="r">'+brl(c.total)+'</td><td class="r">'+share(c.total,a.fat)+'</td><td style="width:22%"><span class="bar" style="width:'+(c.total/mx*100)+'%"></span></td></tr>'}).join('');
+  var fr=fq.map(function(c,i){return '<tr><td class="c mut">'+(i+1)+'</td><td class="tx">'+esc(c.name)+'</td><td class="r">'+c.atend+'</td><td class="r">'+brl(c.total)+'</td></tr>'}).join('');
+  return H('Clientes','Quem passou pela agenda em '+a.y)+
+  '<div class="tiles t4"><div class="tile"><small>Clientes atendidos</small><b>'+cl.length+'</b><i>'+num(a.n)+(a.n===1?' atendimento':' atendimentos')+'</i></div><div class="tile"><small>Novos no ano</small><b>'+a.novos+'</b><i>primeiro atendimento em '+a.y+'</i></div><div class="tile"><small>Já eram clientes</small><b>'+a.antigos+'</b><i>vieram antes de '+a.y+'</i></div><div class="tile"><small>Voltaram 2 vezes ou mais</small><b>'+a.voltaram+'</b><i>'+share(a.voltaram,cl.length)+' dos clientes</i></div></div>'+
+  '<div class="callout"><b>'+esc(cl[0].name)+'</b> foi o cliente que mais investiu: '+brl(cl[0].total)+' em '+cl[0].atend+(cl[0].atend===1?' atendimento, ':' atendimentos, ')+share(cl[0].total,a.fat)+' do faturamento.</div>'+
+  '<h3>10 clientes que mais investiram</h3><table><thead><tr><th class="c">#</th><th>Cliente</th><th class="r">Atend.</th><th class="r">Investido</th><th class="r">% do total</th><th></th></tr></thead><tbody>'+tr+'</tbody></table>'+
+  '<h3>5 clientes que mais vieram</h3><table><thead><tr><th class="c">#</th><th>Cliente</th><th class="r">Atend.</th><th class="r">Investido</th></tr></thead><tbody>'+fr+'</tbody></table>'}
+var PER=28;
+function sRelacao(a){var out=[],cl=a.clients,np=Math.ceil(cl.length/PER);
+  for(var p=0;p<np;p++){var sl=cl.slice(p*PER,p*PER+PER);
+    var rows=sl.map(function(c,i){return '<tr><td class="c mut">'+(p*PER+i+1)+'</td><td class="tx" style="width:34%">'+esc(c.name)+'</td><td>'+esc(c.phone||'—')+'</td><td class="r">'+c.atend+'</td><td class="r">'+fdate(c.last)+'</td><td class="r">'+(c.total?brl(c.total):'sem cobrança')+'</td></tr>'}).join('');
+    out.push(H('Relação de clientes',cl.length+(cl.length===1?' cliente atendido em ':' clientes atendidos em ')+a.y+', do maior para o menor valor investido'+(np>1?' · parte '+(p+1)+' de '+np:''))+
+     '<table><thead><tr><th class="c">#</th><th>Cliente</th><th>WhatsApp</th><th class="r">Atend.</th><th class="r">Último</th><th class="r">Investido</th></tr></thead><tbody>'+rows+(p===np-1?'<tr class="tot"><td></td><td>Total</td><td></td><td class="r">'+num(a.n)+'</td><td></td><td class="r">'+brl(a.fat)+'</td></tr>':'')+'</tbody></table>')}
+  return out}
+function sDespesas(a){var mxc=Math.max.apply(null,CATKEYS.map(function(k){return a.EC[k].v}).concat([1])),big=CATS.slice().sort(function(x,y){return a.EC[y[0]].v-a.EC[x[0]].v})[0],w=checks(a).filter(function(c){return c[0]==='warn'&&/despesa|comiss/i.test(c[2])});
+  var cr=CATS.map(function(c){var e=a.EC[c[0]];return '<tr><td>'+c[1]+'</td><td class="r">'+(e.n||'—')+'</td><td class="r">'+dash(e.v)+'</td><td class="r">'+share(e.v,a.exp)+'</td><td class="r">'+share(e.v,a.fat)+'</td><td style="width:20%"><span class="bar g" style="width:'+(e.v/mxc*100)+'%"></span></td></tr>'}).join('');
+  var mr=a.M.map(function(m){return '<tr><td>'+MS[m.m-1]+'</td>'+CATS.map(function(c){return '<td class="r">'+(m.cat[c[0]]?num(Math.round(m.cat[c[0]])):'—')+'</td>'}).join('')+'<td class="r"><b>'+(m.exp?num(Math.round(m.exp)):'—')+'</b></td></tr>'}).join('');
+  var orr=a.outros.slice(0,3).map(function(e){return '<tr><td>'+fdate(e.date)+'</td><td class="tx">'+esc(e.desc||'(sem descrição)')+'</td><td class="r">'+brl(e.amt)+'</td></tr>'}).join('');
+  return H('Despesas','Tudo o que foi lançado em Contas a Pagar')+
+  '<div class="tiles t3"><div class="tile"><small>Total de despesas</small><b>'+brl(a.exp)+'</b><i>'+a.ex.length+(a.ex.length===1?' lançamento':' lançamentos')+'</i></div><div class="tile"><small>Peso sobre o faturamento</small><b>'+share(a.exp,a.fat)+'</b><i>'+(a.fat>0?'a cada R$ 100 faturados, '+brl(a.exp/a.fat*100)+' foram gastos':'sem faturamento no ano')+'</i></div>'+
+  '<div class="tile gold name"><small>Maior categoria</small><b>'+big[1]+'</b><i>'+brl(a.EC[big[0]].v)+' · '+share(a.EC[big[0]].v,a.exp)+' das despesas</i></div></div>'+
+  '<h3>Por categoria</h3><table><thead><tr><th>Categoria</th><th class="r">Lanç.</th><th class="r">Total</th><th class="r">% despesas</th><th class="r">% faturamento</th><th></th></tr></thead><tbody>'+cr+'<tr class="tot"><td>Total</td><td class="r">'+a.ex.length+'</td><td class="r">'+brl(a.exp)+'</td><td class="r">'+(a.exp>0?'100,0%':'—')+'</td><td class="r">'+share(a.exp,a.fat)+'</td><td></td></tr></tbody></table>'+
+  '<h3>Mês a mês por categoria (R$)</h3><table class="cp"><thead><tr><th>Mês</th>'+CATS.map(function(c){return '<th class="r">'+c[1]+'</th>'}).join('')+'<th class="r">Total</th></tr></thead><tbody>'+mr+'</tbody></table>'+
+  (a.outros.length?'<h3>Maiores lançamentos em Outro</h3><table><thead><tr><th>Data</th><th>Descrição</th><th class="r">Valor</th></tr></thead><tbody>'+orr+'</tbody></table>':'')+
+  (w.length?'<div class="callout warn"><b>Para o balancete ficar completo:</b> '+w.map(function(c){return esc(c[2])}).join(' ')+' Veja a conferência na última página.</div>':'')}
+function sNotas(a){var ck=checks(a);
+  var defs=[['Faturamento','soma do valor dos atendimentos confirmados e realizados no ano, pela data do atendimento. Cancelados ficam de fora.'],['Recebido','atendimentos marcados como pagos, mais o valor já recebido nos pagamentos parciais.'],['A receber','faturamento menos recebido. Inclui atendimentos futuros ainda não pagos.'],['Despesas','somente o que foi lançado em Contas a Pagar, pela data do lançamento.'],['Resultado do ano','recebido menos despesas. Os pagamentos parciais entram no recebido, então pode diferir do Resumo Financeiro, que considera só os atendimentos marcados como pagos.'],['Ticket médio','faturamento dividido pelos atendimentos com valor. Retornos e avaliações sem cobrança não entram na conta.'],['Cidades','atendimentos agrupados pela cidade registrada em cada agendamento. Despesas não têm cidade, então o resultado por cidade não é calculado.'],['Clientes','identificados pelo telefone. A mesma pessoa com dois telefones aparece como dois clientes.'],['Novos no ano','clientes cujo primeiro atendimento registrado no sistema foi neste ano.']];
+  return H('Notas e critérios','Como cada número deste relatório foi calculado')+
+  '<ul style="list-style:none;display:flex;flex-direction:column;gap:7px;font-size:9.2pt;line-height:1.5;padding:0">'+defs.map(function(x){return '<li style="border-left:3px solid var(--line);padding-left:10px"><b>'+x[0]+':</b> '+x[1]+'</li>'}).join('')+'</ul>'+
+  '<h3>Conferência deste fechamento</h3><ul style="list-style:none;display:flex;flex-direction:column;gap:6px;font-size:9pt;padding:0">'+ck.map(function(c){return '<li style="border-left:3px solid '+(c[0]==='ok'?'var(--ok)':c[0]==='warn'?'var(--warn)':'var(--line)')+';padding-left:10px"><b>'+c[1]+'.</b> '+esc(c[2])+' '+esc(c[3]||'')+'</li>'}).join('')+'</ul>'+
+  '<div class="callout soft" style="margin-top:14px">Este documento contém nomes e telefones de clientes. Guarde e compartilhe com cuidado, conforme a LGPD.</div>'}
+
+var REPORT_CSS=':root{--rose:#9B4D6A;--rose-d:#7B3050;--rose-l:#F5E8EE;--gold:#C4994A;--gold-l:#F7EEDC;--ink:#1A1214;--mute:#8A6B76;--line:#E8D5DE;--ok:#2D7D52;--warn:#C47A30;--warn-l:#FEF0E0;--bad:#C4564A;--serif:"Cormorant Garamond",Georgia,serif;--sans:"Nunito",system-ui,sans-serif}'+
+'*{box-sizing:border-box;margin:0}html,body{background:#E9E1E5}body{font-family:var(--sans);color:var(--ink)}'+
+'.sheet{width:210mm;height:297mm;padding:15mm 15mm 17mm;background:#fff;color:#1A1214;position:relative;overflow:hidden;font-size:9.6pt;line-height:1.4;margin:0 auto 14px;box-shadow:0 4px 22px rgba(26,18,20,.16);-webkit-print-color-adjust:exact;print-color-adjust:exact;break-after:page;page-break-after:always}'+
+'.sheet:last-child{break-after:auto;page-break-after:auto}'+
+'.sheet h2{font-family:var(--serif);font-size:25pt;font-weight:600;color:var(--rose);line-height:1.05}.sheet .sub{color:var(--mute);font-size:9pt;margin:3px 0 12px}'+
+'.sheet h3{font-size:8pt;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--mute);margin:14px 0 6px}'+
+'.sheet .ft{position:absolute;left:15mm;right:15mm;bottom:8mm;display:flex;justify-content:space-between;font-size:7.5pt;color:#A89299;border-top:1px solid var(--line);padding-top:5px}'+
+'.sheet table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.sheet th{font-size:7.4pt;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--rose);text-align:left;padding:6px 6px;background:var(--rose-l);border-bottom:1.5px solid var(--rose)}'+
+'.sheet td{padding:5px 6px;border-bottom:1px solid #F0E2E8;white-space:nowrap}.sheet td.tx{max-width:0;overflow:hidden;text-overflow:ellipsis}.sheet table.fx{table-layout:fixed}.sheet table.fx th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+'.sheet .r{text-align:right}.sheet .c{text-align:center}.sheet tr.tot td{border-top:1.5px solid var(--rose);border-bottom:none;font-weight:800;background:#FBF4F7}.sheet tr.best td{background:var(--gold-l)}'+
+'.sheet .bar{display:block;height:6px;border-radius:3px;background:var(--rose);min-width:2px}.sheet .bar.g{background:var(--gold)}.sheet .mut{color:var(--mute)}.sheet .pos{color:var(--ok)}.sheet .neg{color:var(--bad)}.sheet table.cp td{padding:3px 6px}'+
+'.tiles{display:grid;gap:8px}.t3{grid-template-columns:repeat(3,1fr)}.t4{grid-template-columns:repeat(4,1fr)}.t5{grid-template-columns:repeat(5,1fr)}'+
+'.tile{border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:#fff;min-width:0}.tile small{display:block;font-size:6.8pt;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);margin-bottom:3px}'+
+'.tile b{font-size:13pt;font-weight:800;font-variant-numeric:tabular-nums;display:block;line-height:1.15}.tile i{font-style:normal;font-size:7.4pt;color:var(--mute);display:block;margin-top:2px}'+
+'.tile.hero{background:var(--rose);border-color:var(--rose);color:#fff}.tile.hero small,.tile.hero i{color:rgba(255,255,255,.82)}.tile.hero b{font-size:19pt}.tile.gold{background:var(--gold-l);border-color:#E7D3A8}.tile.name b{font-size:10.5pt;white-space:normal;overflow-wrap:anywhere}'+
+'.callout{border-left:3px solid var(--gold);background:var(--gold-l);padding:8px 11px;border-radius:0 6px 6px 0;font-size:9pt;margin-top:10px;line-height:1.5}.callout.warn{border-color:var(--warn);background:var(--warn-l)}.callout.soft{border-color:var(--line);background:#FBF7F9;color:#5E4650}'+
+'.bal td{padding:4.5px 6px}.bal tr.sec td{background:var(--rose-l);font-weight:800;font-size:7.6pt;letter-spacing:.08em;text-transform:uppercase;color:var(--rose);border-bottom:none}.bal td.in{padding-left:20px;color:#5E4650}.bal tr.key td{font-weight:800;font-size:10.4pt;border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink)}'+
+'.cover{background:linear-gradient(165deg,#7B3050 0%,#9B4D6A 62%,#B2677F 100%);color:#fff;padding:0}.cover .in{position:absolute;inset:0;padding:22mm 20mm 18mm;display:flex;flex-direction:column}'+
+'.logo{width:26mm;height:26mm;border-radius:50%;background:#fff;color:var(--rose);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:26pt;font-weight:700;box-shadow:0 2px 14px rgba(0,0,0,.18);overflow:hidden}.logo img{max-width:100%;max-height:100%;object-fit:contain}'+
+'.cover .biz{font-size:12pt;font-weight:700;margin-top:6mm}.cover .prof{font-size:9.5pt;opacity:.85;margin-top:1mm}.cover .ttl{margin-top:auto}.cover .ttl small{display:block;font-size:9pt;letter-spacing:.34em;text-transform:uppercase;opacity:.8;margin-bottom:3mm}'+
+'.cover .ttl h1{font-family:var(--serif);font-weight:600;font-size:60pt;line-height:.95}.cover .ttl h1 em{font-style:normal;color:#F3D9A4}.cover .rule{height:2px;width:34mm;background:#F3D9A4;margin:7mm 0 5mm}.cover .per{font-size:10.5pt;line-height:1.7}'+
+'.cover .ix{margin-top:12mm;display:grid;grid-template-columns:1fr 1fr;gap:1.2mm 10mm;font-size:9pt;opacity:.92}.cover .ix span::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#F3D9A4;margin-right:7px;vertical-align:middle}.cover .bp{margin-top:12mm;font-size:7.8pt;opacity:.7}'+
+'@page{size:A4;margin:0}@media print{html,body{background:#fff}.sheet{margin:0;box-shadow:none}.noprint{display:none!important}}'+
+'.bar0{position:sticky;top:0;z-index:5;background:#1A1214;color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:14px}.bar0 button{background:#9B4D6A;color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer}';
+
+function buildDoc(a){
+  var secs=[sCapa(a)].concat([sResumo(a),sMeses(a)],sProcs(a),sCidades(a),[sClientes(a)],sRelacao(a),[sDespesas(a),sNotas(a)].slice(0,2)).map(function(h,i){return i===0?h:'<section class="sheet">'+h+'</section>'});
+  var N=secs.length;
+  secs=secs.map(function(h,i){return i===0?h:h.replace(/<\/section>$/,'<div class="ft"><span>Fechamento '+a.y+' · '+esc(CTX.biz)+'</span><span>Página '+(i+1)+' de '+N+'</span></div></section>')});
+  var sf=a.M.reduce(function(s,m){return s+m.fat},0),sp=a.procs.reduce(function(s,p){return s+p.fat},0),sc=a.clients.reduce(function(s,c){return s+c.total},0),sy=a.cities.reduce(function(s,c){return s+c.fat},0);
+  var ok=[sf,sp,sc,sy].every(function(v){return Math.abs(v-a.fat)<.005});
+  var title='Fechamento '+a.y+' - '+CTX.biz;
+  var script='(function(){function z(){document.body.style.zoom=Math.min(1,(innerWidth)/820)}z();addEventListener("resize",z);addEventListener("beforeprint",function(){document.body.style.zoom=1});addEventListener("afterprint",z);var done=false;function go(){if(done)return;done=true;setTimeout(function(){window.print()},300)}var ws=[document.fonts&&document.fonts.ready].concat([].slice.call(document.images).map(function(i){return i.complete?1:new Promise(function(r){i.onload=i.onerror=r})}));Promise.all(ws).then(go);setTimeout(go,4000)})();';
+  return {n:N,ok:ok,html:'<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap"><style>'+REPORT_CSS+'</style></head><body>'+
+   '<div class="bar0 noprint"><span>'+N+' páginas A4 · Fechamento '+a.y+'</span><button onclick="window.print()">🖨️ Imprimir / Salvar PDF</button></div>'+secs.join('')+'<script>'+script+'<\/script></body></html>'};
+}
+window.faGenerate=function(){
+  var a0=A(YEAR);if(!a0.n){showToast('Sem atendimentos neste ano.','warn');return}
+  var w=window.open('','_blank');if(!w){showToast('Permita pop-ups para abrir o relatório.','warn');return}
+  try{w.document.write('<p style="font-family:sans-serif;padding:20px">Preparando o fechamento…</p>')}catch(e){}
+  fetchData(YEAR).then(function(d){
+    RAW=d;invalidate();renderPanel();
+    var a=A(YEAR),cfg=window._tenantConfig||{};
+    CTX={biz:cfg.business_name||(typeof PROF!=='undefined'&&PROF.name)||'Belle Planner',prof:cfg.owner_name||(typeof PROF!=='undefined'&&PROF.name!=='Profissional'?PROF.name:'')||'',logo:cfg.logo_url||'',today:RAWP.today};
+    if(CTX.prof===CTX.biz)CTX.prof='';
+    var doc=buildDoc(a);
+    if(!doc.ok)showToast('Atenção: os totais por seção não fecham. Confira os dados antes de usar o relatório.','warn');
+    w.document.open();w.document.write(doc.html);w.document.close();w.focus();
+  }).catch(function(e){try{w.close()}catch(x){}showToast('Não foi possível gerar o fechamento: '+(e.message||e),'error')});
+};
+})();
+
+</script>
+
 <div id="cm-overlay" class="pm-overlay hidden" onclick="if(event.target===this)closeCockpitMonth()">
   <div class="pm-card" style="position:relative;max-width:520px;width:100%">
     <button class="pm-close" onclick="closeCockpitMonth()">✕</button>
