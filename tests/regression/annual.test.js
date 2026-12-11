@@ -50,7 +50,7 @@ beforeAll(async () => {
      VALUES($1,1,$2,$3,$4,'09:00','10:00',$5,$6,$7,$8,$9,$10,$11)`,
     [id, city, proc, date, name, phone, price, status, paid, !!partial, pamt || null]);
   await ins('a1', '2025-05-10', 'Ana', '(43) 99111-2222', 'Micro', 'Ibaiti', 450, 'realizado', true);
-  await ins('a2', '2026-02-10', 'Ana S.', '43991112222', 'Micro', 'Ibaiti', 450.5, 'realizado', false, true, 100.25);
+  await ins('a2', '2026-02-10', '  ana ', '43991112222', 'Micro', 'Ibaiti', 450.5, 'realizado', false, true, 100.25);
   await ins('a3', '2026-03-10', 'Bia', '43 99333-4444', 'Retorno', '', null, 'realizado', true);
   await ins('a4', '2026-03-11', 'Eva', '43900000000', 'Micro', 'Jaboti', 450, 'cancelled', false);
   await ins('a5', '2026-04-01', 'Sem Fone', '', 'Design', 'Jaboti', 90, 'confirmed', false);
@@ -96,20 +96,30 @@ describe('[Fechamento Anual] rota annual-data', () => {
     expect(typeof r.expenses[0].amount).toBe('number');
   });
 
-  test('mesmo telefone em formatos diferentes vira o mesmo cliente; sem telefone usa o nome', async () => {
+  test('cliente = telefone + nome: formatos de telefone/caixa/espaços unem; pessoas diferentes no mesmo telefone ficam separadas', async () => {
+    await client.query(`INSERT INTO appointments(id,city_id,city_name,proc_name,date,st,et,name,phone,price,status,paid)
+      VALUES('b1',1,'Ibaiti','Micro','2026-05-01','09:00','10:00','Rosimari','43991112222',100,'realizado',true),
+            ('b2',1,'Ibaiti','Micro','2026-05-02','09:00','10:00','Claudia','(43) 99111-2222',100,'realizado',true)`);
     const r = await call({ year: '2026' });
     const k = id => r.appts.find(a => a.id === id).ck;
-    expect(k('a1')).toBe(k('a2'));
-    expect(k('a1')).toBe('43991112222');
-    expect(k('a5')).toBe('n:sem fone');
+    expect(k('a1')).toBe(k('a2'));               // 'Ana' = '  ana ' com telefone em outro formato
+    expect(k('a1')).toBe('43991112222|ana');
+    expect(k('b1')).not.toBe(k('b2'));           // mesmo telefone, pessoas diferentes
+    expect(k('b1')).not.toBe(k('a1'));
+    expect(k('a5')).toBe('|sem fone');           // sem telefone usa só o nome
+    await client.query(`INSERT INTO appointments(id,city_id,city_name,proc_name,date,st,et,name,phone,price,status,paid)
+      VALUES('b3',1,'Ibaiti','Micro','2026-05-03','09:00','10:00',E'\tANA   ',  '43991112222',100,'realizado',true)`);
+    const r2 = await call({ year: '2026' });
+    expect(r2.appts.find(a => a.id === 'b3').ck).toBe('43991112222|ana'); // tab, caixa e espaços ignorados
+    await client.query(`DELETE FROM appointments WHERE id IN ('b1','b2','b3')`);
   });
 
   test('first_seen usa só atendimentos não cancelados e a 1ª data de todos os anos', async () => {
     const r = await call({ year: '2026' });
-    expect(r.first_seen['43991112222']).toBe('2025-05-10');
-    expect(r.first_seen['43993334444']).toBe('2026-03-10');
-    expect(r.first_seen['43900000000']).toBeUndefined(); // só cancelado
-    expect(r.first_seen['43911110000']).toBeUndefined(); // não aparece no ano
+    expect(r.first_seen['43991112222|ana']).toBe('2025-05-10');
+    expect(r.first_seen['43993334444|bia']).toBe('2026-03-10');
+    expect(r.first_seen['43900000000|eva']).toBeUndefined(); // só cancelado
+    expect(r.first_seen['43911110000|velha']).toBeUndefined(); // não aparece no ano
   });
 
   test('ano inválido ou malicioso cai no ano atual', async () => {

@@ -4724,7 +4724,9 @@ app.get('/api/revenue/annual-data', requireAdmin, async (req, res) => {
   const prev = String(parseInt(year, 10) - 1);
   try {
     await autoCompleteAppointments();
-    const CK = `COALESCE(NULLIF(regexp_replace(COALESCE(phone,''),'\\D','','g'),''), 'n:'||lower(trim(COALESCE(name,''))))`;
+    // Cliente = telefone (só dígitos) + nome (minúsculo, espaços normalizados).
+    // Só o telefone juntava pessoas diferentes que agendam com o mesmo número.
+    const CK = `(regexp_replace(COALESCE(phone,''),'\\D','','g') || '|' || lower(trim(regexp_replace(COALESCE(name,''),'\\s+',' ','g'))))`;
     const [ap, ex, fs, yrs] = await Promise.all([
       req.db(
         `SELECT id, to_char(date,'YYYY-MM-DD') AS date, name, phone, ${CK} AS ck,
