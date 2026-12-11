@@ -3246,6 +3246,12 @@ async function confirmBooking() {
       if (selfBtn) selfBtn.style.display = 'flex';
     }
     goStep(7);
+    // Abre o WhatsApp da cliente automaticamente (1x por agendamento, só com telefone)
+    if (BK.phone && !BK._waAuto) {
+      BK._waAuto = true;
+      const _bkRef = BK;
+      setTimeout(function(){ if (BK === _bkRef) sendWaSelf(true); }, 2000);
+    }
 
   } catch(e) {
     showToast(e.message || 'Erro ao confirmar. Tente novamente.', 'error', 5000);
@@ -3308,7 +3314,8 @@ function fecharSobre() {
 }
 
 // ── WA SELF SEND ─────────────────────────────────────────────────
-function sendWaSelf() {
+function sendWaSelf(auto) {
+  if (auto === true) { const s7 = document.getElementById('s7'); if (!s7 || s7.classList.contains('hidden') || !BK.phone) return; }
   const p = BK.procData;
   const c = CITIES.find(x => Number(x.id) === Number(BK.cityId));
   const procName  = p?.name  || 'Procedimento';
@@ -3333,6 +3340,7 @@ function sendWaSelf() {
   const phone   = BK.phone.replace(/\D/g, '');
   const intlPhone = phone.startsWith('55') ? phone : '55' + phone;
   const url     = `https://wa.me/${intlPhone}?text=${encodeURIComponent(lines)}`;
+  if (auto === true) { window.location.href = url; return; }
   window.open(url, '_blank');
 }
 

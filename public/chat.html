@@ -818,7 +818,7 @@ async function startBookingFlow() {
     procId: null, procName: null, procDur: null, promoDate: null,
     cityId: null, cityName: null, cityAddress: null,
     date: null, slot: null,
-    allDates: [], dateOffset: 0,
+    allDates: [], dateOffset: 0, _waAuto: false,
   });
   clearChips();
   setInputEnabled(false);
@@ -1267,6 +1267,24 @@ async function confirmBooking() {
        <a onclick="downloadICS()" class="btn-calendar">🗓️ Apple / Outlook (.ics)</a>
      </div>`
   );
+
+  // ── WhatsApp da própria cliente, automático (1x, só com agendamento salvo e telefone) ──
+  const selfDigits = String(visitorPhone || '').replace(/\D/g, '');
+  if (saved && selfDigits.length >= 10 && !bk._waAuto) {
+    bk._waAuto = true;
+    const selfText = encodeURIComponent(
+      `📋 *Meu Agendamento Confirmado*\n\n` +
+      `👤 *Nome:* ${visitorName}\n` +
+      `💆 *Procedimento:* ${bk.procName}\n` +
+      `📅 *Data:* ${fmtDate(bk.date)}\n` +
+      `🕐 *Horário:* ${bk.slot}\n` +
+      (bk.cityName    ? `📍 *Local:* ${bk.cityName}\n`    : '') +
+      (bk.cityAddress ? `🏠 *Endereço:* ${bk.cityAddress}\n` : '') +
+      `\n✅ _Agendamento confirmado!_`
+    );
+    const selfUrl = `https://wa.me/${selfDigits.startsWith('55') ? selfDigits : '55' + selfDigits}?text=${selfText}`;
+    setTimeout(() => { if (!bk.active) window.location.href = selfUrl; }, 2500);
+  }
 
   await new Promise(r => setTimeout(r, 700));
   await askAnythingElse();
