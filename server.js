@@ -4726,23 +4726,28 @@ app.get('/api/revenue/annual-data', requireAdmin, async (req, res) => {
     await autoCompleteAppointments();
     // Cliente = telefone (só dígitos) + nome (minúsculo, espaços normalizados).
     // Só o telefone juntava pessoas diferentes que agendam com o mesmo número.
-    const CK = `(regexp_replace(COALESCE(phone,''),'\\D','','g') || '|' || lower(trim(regexp_replace(COALESCE(name,''),'\\s+',' ','g'))))`;
+    const CK = `(regexp_replace(COALESCE(a.phone,''),'\\D','','g') || '|' || lower(trim(regexp_replace(COALESCE(a.name,''),'\\s+',' ','g'))))`;
+    const CK0 = CK.replace(/a\./g, '');
     const [ap, ex, fs, yrs] = await Promise.all([
+      // proc_name/city_name ficam gravados no agendamento e não mudam se o cadastro for renomeado:
+      // usamos o nome ATUAL do cadastro (pelo id) e só caímos no nome gravado se o cadastro não existir mais.
       req.db(
-        `SELECT id, to_char(date,'YYYY-MM-DD') AS date, name, phone, ${CK} AS ck,
-                COALESCE(NULLIF(TRIM(proc_name),''),'(sem procedimento)') AS proc_name,
-                COALESCE(NULLIF(TRIM(city_name),''),'(sem cidade)') AS city_name,
-                COALESCE(price,0)::float8 AS price, status,
-                COALESCE(paid,FALSE) AS paid, COALESCE(is_partial,FALSE) AS is_partial,
-                COALESCE(partial_amount,0)::float8 AS partial_amount
-           FROM appointments
-          WHERE to_char(date,'YYYY') IN ($1,$2) AND status IN ('confirmed','realizado','cancelled')
-          ORDER BY date, st`, [year, prev]),
+        `SELECT a.id, to_char(a.date,'YYYY-MM-DD') AS date, a.name, a.phone, ${CK} AS ck,
+                COALESCE(NULLIF(TRIM(p.name),''), NULLIF(TRIM(a.proc_name),''),'(sem procedimento)') AS proc_name,
+                COALESCE(NULLIF(TRIM(c.name),''), NULLIF(TRIM(a.city_name),''),'(sem cidade)') AS city_name,
+                COALESCE(a.price,0)::float8 AS price, a.status,
+                COALESCE(a.paid,FALSE) AS paid, COALESCE(a.is_partial,FALSE) AS is_partial,
+                COALESCE(a.partial_amount,0)::float8 AS partial_amount
+           FROM appointments a
+           LEFT JOIN procedures p ON p.id = a.proc_id
+           LEFT JOIN cities c ON c.id = a.city_id
+          WHERE to_char(a.date,'YYYY') IN ($1,$2) AND a.status IN ('confirmed','realizado','cancelled')
+          ORDER BY a.date, a.st`, [year, prev]),
       req.db(
         `SELECT category, description, amount::float8 AS amount, to_char(expense_date,'YYYY-MM-DD') AS expense_date
            FROM expenses WHERE to_char(expense_date,'YYYY') IN ($1,$2) ORDER BY expense_date`, [year, prev]),
       req.db(
-        `SELECT ${CK} AS ck, to_char(MIN(date),'YYYY-MM-DD') AS first_date
+        `SELECT ${CK0} AS ck, to_char(MIN(date),'YYYY-MM-DD') AS first_date
            FROM appointments WHERE status IN ('confirmed','realizado')
           GROUP BY ck HAVING bool_or(to_char(date,'YYYY')=$1)`, [year]),
       req.db(

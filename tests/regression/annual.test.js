@@ -49,6 +49,10 @@ beforeAll(async () => {
     `INSERT INTO appointments(id,city_id,city_name,proc_name,date,st,et,name,phone,price,status,paid,is_partial,partial_amount)
      VALUES($1,1,$2,$3,$4,'09:00','10:00',$5,$6,$7,$8,$9,$10,$11)`,
     [id, city, proc, date, name, phone, price, status, paid, !!partial, pamt || null]);
+  await client.query(`CREATE TABLE procedures (id SERIAL PRIMARY KEY, name VARCHAR(200) NOT NULL);
+    CREATE TABLE cities (id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL);
+    INSERT INTO procedures(id,name) VALUES (7,'Micropigmentação');
+    INSERT INTO cities(id,name) VALUES (99,'Ibaiti Atual')`);
   await ins('a1', '2025-05-10', 'Ana', '(43) 99111-2222', 'Micro', 'Ibaiti', 450, 'realizado', true);
   await ins('a2', '2026-02-10', '  ana ', '43991112222', 'Micro', 'Ibaiti', 450.5, 'realizado', false, true, 100.25);
   await ins('a3', '2026-03-10', 'Bia', '43 99333-4444', 'Retorno', '', null, 'realizado', true);
@@ -112,6 +116,22 @@ describe('[Fechamento Anual] rota annual-data', () => {
     const r2 = await call({ year: '2026' });
     expect(r2.appts.find(a => a.id === 'b3').ck).toBe('43991112222|ana'); // tab, caixa e espaços ignorados
     await client.query(`DELETE FROM appointments WHERE id IN ('b1','b2','b3')`);
+  });
+
+  test('procedimento e cidade usam o nome ATUAL do cadastro (renomear não divide em duas linhas); sem cadastro, usa o nome gravado', async () => {
+    await client.query(`INSERT INTO appointments(id,city_id,city_name,proc_id,proc_name,date,st,et,name,phone,price,status,paid)
+      VALUES('r1',99,'Cidade velha',7,'Micro velho','2026-06-01','09:00','10:00','X','1',10,'realizado',true),
+            ('r2',99,'Outro nome',7,'Micropigmentação nova','2026-06-02','09:00','10:00','Y','2',10,'realizado',true),
+            ('r3',555,'Cidade apagada',777,'Procedimento apagado','2026-06-03','09:00','10:00','Z','3',10,'realizado',true)`);
+    const r = await call({ year: '2026' });
+    const g = id => r.appts.find(a => a.id === id);
+    expect(g('r1').proc_name).toBe('Micropigmentação');
+    expect(g('r2').proc_name).toBe('Micropigmentação');
+    expect(g('r1').city_name).toBe('Ibaiti Atual');
+    expect(g('r2').city_name).toBe('Ibaiti Atual');
+    expect(g('r3').proc_name).toBe('Procedimento apagado');
+    expect(g('r3').city_name).toBe('Cidade apagada');
+    await client.query(`DELETE FROM appointments WHERE id IN ('r1','r2','r3')`);
   });
 
   test('first_seen usa só atendimentos não cancelados e a 1ª data de todos os anos', async () => {

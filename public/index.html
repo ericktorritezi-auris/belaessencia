@@ -10216,28 +10216,29 @@ function r2(v){return Math.round(v*100)/100}
 
 /* ── estado ── */
 var RAW=null, YEAR=null, CACHE={}, CTX={biz:'',prof:'',logo:'',today:''};
-function recv(a){return a.paid?a.price:(a.partial?a.pamt:0)}
+function recv(a){return a.paid?a.price:(a.partial?Math.max(0,Math.min(a.pamt,a.price)):0)}
+function nkey(s){return String(s||'').replace(/\s+/g,' ').trim().toLowerCase()}
 
 /* ── cálculo (mesma lógica da demo aprovada) ── */
 function prep(raw){
   var appts=raw.appts.map(function(a){return {id:a.id,date:a.date,ck:a.ck,client:a.name||'(sem nome)',phone:a.phone||'',proc:a.proc_name,city:a.city_name,price:Number(a.price)||0,status:a.status,paid:!!a.paid,partial:!!a.is_partial,pamt:Number(a.partial_amount)||0}});
-  var exps=raw.expenses.map(function(e){return {cat:CATKEYS.indexOf(e.category)>=0?e.category:'outro',date:e.expense_date,amt:Number(e.amount)||0,desc:e.description||''}});
+  var exps=raw.expenses.map(function(e){return {cat:CATKEYS.indexOf(nkey(e.category))>=0?nkey(e.category):'outro',date:e.expense_date,amt:Number(e.amount)||0,desc:e.description||''}});
   return {appts:appts,exps:exps,first:raw.first_seen||{},today:raw.today};
 }
-function agg(y,P,noPrev){
-  var ys=String(y), ongoing=P.today.slice(0,4)===ys, cm=ongoing?+P.today.slice(5,7):12;
+function agg(y,P,noPrev,cutIn){
+  var ys=String(y), ongoing=P.today.slice(0,4)===ys, cm=ongoing?+P.today.slice(5,7):12, cut=cutIn||(ongoing?P.today.slice(5):null);
   var all=P.appts.filter(function(a){return a.date.slice(0,4)===ys}), ap=all.filter(function(a){return a.status!=='cancelled'});
   var M=[];for(var i=0;i<12;i++)M.push({m:i+1,n:0,fat:0,rec:0,exp:0,ec:0,cat:{}});
   ap.forEach(function(a){var o=M[+a.date.slice(5,7)-1];o.n++;o.fat+=a.price;o.rec+=recv(a)});
   var ex=P.exps.filter(function(e){return e.date.slice(0,4)===ys}), EC={};CATKEYS.forEach(function(k){EC[k]={n:0,v:0}});
   ex.forEach(function(e){var o=M[+e.date.slice(5,7)-1];o.exp+=e.amt;o.ec++;o.cat[e.cat]=(o.cat[e.cat]||0)+e.amt;EC[e.cat].n++;EC[e.cat].v+=e.amt});
   var fat=0,rec=0,exp=0,paidN=0;ap.forEach(function(a){fat+=a.price;rec+=recv(a);if(a.price>0)paidN++});ex.forEach(function(e){exp+=e.amt});
-  var Pm={};ap.forEach(function(a){var o=Pm[a.proc]||(Pm[a.proc]={n:a.proc,qtd:0,fat:0});o.qtd++;o.fat+=a.price});
+  var Pm=Object.create(null);ap.forEach(function(a){var pk=nkey(a.proc);var o=Pm[pk]||(Pm[pk]={n:a.proc,qtd:0,fat:0});o.qtd++;o.fat+=a.price});
   var procs=Object.keys(Pm).map(function(k){return Pm[k]}).sort(function(a,b){return b.fat-a.fat||b.qtd-a.qtd});
-  var C={};ap.forEach(function(a){var o=C[a.ck]||(C[a.ck]={ck:a.ck,name:a.client,phone:a.phone,atend:0,total:0,last:''});o.atend++;o.total+=a.price;if(a.date>=o.last){o.last=a.date;if(a.client)o.name=a.client;if(a.phone)o.phone=a.phone}});
+  var C=Object.create(null);ap.forEach(function(a){var o=C[a.ck]||(C[a.ck]={ck:a.ck,name:a.client,phone:a.phone,atend:0,total:0,last:''});o.atend++;o.total+=a.price;if(a.date>=o.last){o.last=a.date;if(a.client)o.name=a.client;if(a.phone)o.phone=a.phone}});
   var clients=Object.keys(C).map(function(k){return C[k]}).sort(function(a,b){return b.total-a.total||b.atend-a.atend||(a.name<b.name?-1:1)});
   var novos=noPrev?0:clients.filter(function(c){var f=P.first[c.ck];return f&&f.slice(0,4)===ys}).length;
-  var CT={};ap.forEach(function(a){var o=CT[a.city]||(CT[a.city]={n:a.city,atend:0,pn:0,fat:0,rec:0,m:[0,0,0,0,0,0,0,0,0,0,0,0]});o.atend++;o.pn+=a.price>0?1:0;o.fat+=a.price;o.rec+=recv(a);o.m[+a.date.slice(5,7)-1]+=a.price});
+  var CT=Object.create(null);ap.forEach(function(a){var ck2=nkey(a.city)==='sem cidade'||nkey(a.city)==='(sem cidade)'?'(sem cidade)':nkey(a.city);var o=CT[ck2]||(CT[ck2]={n:ck2==='(sem cidade)'?'(sem cidade)':a.city,atend:0,pn:0,fat:0,rec:0,m:[0,0,0,0,0,0,0,0,0,0,0,0]});o.atend++;o.pn+=a.price>0?1:0;o.fat+=a.price;o.rec+=recv(a);o.m[+a.date.slice(5,7)-1]+=a.price});
   var cities=Object.keys(CT).map(function(k){return CT[k]}).sort(function(a,b){return b.fat-a.fat||b.atend-a.atend});
   var W=[];for(i=0;i<7;i++)W.push({name:WD[i],n:0,fat:0});
   ap.forEach(function(a){var w=W[new Date(a.date+'T12:00:00').getDay()];w.n++;w.fat+=a.price});
@@ -10245,12 +10246,13 @@ function agg(y,P,noPrev){
   var act=M.filter(function(m){return m.n>0&&m.m<=cm});
   var best=act.slice().sort(function(a,b){return b.fat-a.fat})[0];
   var worst=act.filter(function(m){return !(ongoing&&m.m===cm)}).sort(function(a,b){return a.fat-b.fat})[0];
-  var unpaidList=ap.filter(function(a){return a.status==='realizado'&&!a.paid&&!a.partial&&a.price>0}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
+  var unpaidList=ap.filter(function(a){return a.status==='realizado'&&!a.paid&&!(a.partial&&a.pamt>0)&&a.price>0}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
   var hasPrev=!noPrev&&P.appts.some(function(a){return a.date.slice(0,4)===String(y-1)&&a.status!=='cancelled'});
-  var prev=hasPrev?agg(y-1,P,true):null;
+  var prev=hasPrev?agg(y-1,P,true,cut):null;
+  var ytd={fat:0,rec:0};ap.forEach(function(a){if(!cut||a.date.slice(5)<=cut){ytd.fat+=a.price;ytd.rec+=recv(a)}});
   var outros=ex.filter(function(e){return e.cat==='outro'}).sort(function(a,b){return b.amt-a.amt}).slice(0,5);
   var uv=0;unpaidList.forEach(function(a){uv+=a.price});
-  return {y:y,M:M,ap:ap,fat:fat,rec:rec,pend:fat-rec,exp:exp,res:rec-exp,proj:fat-exp,n:ap.length,paidN:paidN,ticket:paidN?fat/paidN:0,canc:all.length-ap.length,zero:ap.length-paidN,
+  return {y:y,M:M,ap:ap,fat:fat,rec:rec,ytd:ytd,cut:cut,pend:fat-rec,exp:exp,res:rec-exp,proj:fat-exp,n:ap.length,paidN:paidN,ticket:paidN?fat/paidN:0,canc:all.length-ap.length,zero:ap.length-paidN,
     procs:procs,clients:clients,novos:novos,antigos:clients.length-novos,voltaram:clients.filter(function(c){return c.atend>=2}).length,cities:cities,wd:wd,best:best,worst:worst,EC:EC,ex:ex,prev:prev,
     unpaid:{n:unpaidList.length,v:uv,list:unpaidList},semDesp:M.filter(function(m){return m.n>0&&m.ec===0&&m.m<=cm}),ongoing:ongoing,cm:cm,outros:outros};
 }
@@ -10266,7 +10268,7 @@ function checks(a){
   var c=a.EC.comissao;L.push(c.n===0?['warn','Atenção','Nenhuma comissão lançada no ano.','Se você paga comissão, lance em Contas a Pagar na categoria Comissão para ela aparecer no resultado.']:['ok','Ok','Comissão lançada: '+brl(c.v)+' em '+c.n+(c.n===1?' lançamento.':' lançamentos.'),'']);
   if(a.zero)L.push(['info','Info',a.zero+(a.zero===1?' atendimento sem valor (retorno ou avaliação) fica fora do ticket médio.':' atendimentos sem valor (retornos e avaliações) ficam fora do ticket médio.'),'']);
   if(a.canc)L.push(['info','Info',a.canc+(a.canc===1?' atendimento cancelado não entra em nenhum total.':' atendimentos cancelados não entram em nenhum total.'),'']);
-  if(a.ongoing)L.push(['info','Info','Ano em andamento: o relatório mostra a posição de hoje ('+t+'). Agendamentos futuros entram como a receber.','']);
+  if(a.ongoing)L.push(['info','Info','Ano em andamento: o relatório mostra a posição de hoje ('+t+'). Agendamentos futuros já marcados entram nos totais, nos rankings e na lista de clientes, e como a receber.'+(a.prev?' O comparativo com o ano anterior usa o mesmo período.':''),'']);
   return L;
 }
 
@@ -10370,12 +10372,12 @@ function sCapa(a){var y=a.y;
    '<div class="ttl"><small>Balancete anual</small><h1>Fechamento<br><em>'+y+'</em></h1><div class="rule"></div><div class="per">Período: 01/01/'+y+' a 31/12/'+y+'<br>'+(a.ongoing?'Ano em andamento · posição em '+fdate(CTX.today):'Ano encerrado')+'<br>Emitido em '+fdate(CTX.today)+'</div></div>'+
    '<div class="ix"><span>Resumo e balancete</span><span>Mês a mês</span><span>Procedimentos</span><span>Cidades</span><span>Clientes</span><span>Relação de clientes</span><span>Despesas</span><span>Notas e critérios</span></div><div class="bp">Gerado pelo Belle Planner</div></div></section>'}
 function sResumo(a){var p=a.prev,py=a.y-1;
-  function d(c,pv){return p?'<i>'+delta(c,pv,py)+'</i>':''}
+  function d(c,pv){return p?'<i>'+delta(c,pv,py)+(a.cut?' (mesmo período)':'')+'</i>':''}
   function row(t,v,cls){return '<tr'+(cls?' class="'+cls+'"':'')+'><td'+(cls?'':' class="in"')+'>'+t+'</td><td class="r">'+v+'</td></tr>'}
   var cat=CATS.map(function(c){return '<tr><td class="in">'+c[1]+'</td><td class="r">'+dash(a.EC[c[0]].v)+'</td></tr>'}).join('');
   var b=a.best,pr=a.procs[0],cl=a.clients[0],ci=a.cities[0];
   return H('Resumo do ano','Balancete de '+a.y+(a.ongoing?' · posição em '+fdate(CTX.today):''))+
-  '<div class="tiles t3"><div class="tile"><small>Faturamento</small><b>'+brl(a.fat)+'</b>'+d(a.fat,p&&p.fat)+'</div><div class="tile"><small>Recebido</small><b>'+brl(a.rec)+'</b>'+d(a.rec,p&&p.rec)+'</div>'+
+  '<div class="tiles t3"><div class="tile"><small>Faturamento</small><b>'+brl(a.fat)+'</b>'+d(a.ytd.fat,p&&p.ytd.fat)+'</div><div class="tile"><small>Recebido</small><b>'+brl(a.rec)+'</b>'+d(a.ytd.rec,p&&p.ytd.rec)+'</div>'+
   '<div class="tile hero"><small>Resultado do ano</small><b>'+brl(a.res)+'</b><i>recebido − despesas · margem '+pct(ratio(a.res,a.rec))+'</i></div></div>'+
   '<div class="tiles t5" style="margin-top:8px"><div class="tile"><small>Atendimentos</small><b>'+num(a.n)+'</b></div><div class="tile"><small>Ticket médio</small><b>'+brl(a.ticket)+'</b></div><div class="tile"><small>Taxa de recebimento</small><b>'+pct(ratio(a.rec,a.fat))+'</b></div><div class="tile"><small>Clientes atendidos</small><b>'+num(a.clients.length)+'</b></div><div class="tile"><small>Cancelamentos</small><b>'+num(a.canc)+'</b></div></div>'+
   '<h3>Balancete</h3><table class="bal"><tbody><tr class="sec"><td colspan="2">Receitas</td></tr>'+
@@ -10459,7 +10461,7 @@ function sRelacao(a){var out=[],cl=a.clients,np=Math.ceil(cl.length/PER);
 function sDespesas(a){var mxc=Math.max.apply(null,CATKEYS.map(function(k){return a.EC[k].v}).concat([1])),big=CATS.slice().sort(function(x,y){return a.EC[y[0]].v-a.EC[x[0]].v})[0],w=checks(a).filter(function(c){return c[0]==='warn'&&/despesa|comiss/i.test(c[2])});
   var cr=CATS.map(function(c){var e=a.EC[c[0]];return '<tr><td>'+c[1]+'</td><td class="r">'+(e.n||'—')+'</td><td class="r">'+dash(e.v)+'</td><td class="r">'+share(e.v,a.exp)+'</td><td class="r">'+share(e.v,a.fat)+'</td><td style="width:20%"><span class="bar g" style="width:'+(e.v/mxc*100)+'%"></span></td></tr>'}).join('');
   var mr=a.M.map(function(m){return '<tr><td>'+MS[m.m-1]+'</td>'+CATS.map(function(c){return '<td class="r">'+(m.cat[c[0]]?num(Math.round(m.cat[c[0]])):'—')+'</td>'}).join('')+'<td class="r"><b>'+(m.exp?num(Math.round(m.exp)):'—')+'</b></td></tr>'}).join('');
-  var orr=a.outros.slice(0,3).map(function(e){return '<tr><td>'+fdate(e.date)+'</td><td class="tx">'+esc(e.desc||'(sem descrição)')+'</td><td class="r">'+brl(e.amt)+'</td></tr>'}).join('');
+  var orr=a.outros.slice(0,2).map(function(e){return '<tr><td>'+fdate(e.date)+'</td><td class="tx">'+esc(e.desc||'(sem descrição)')+'</td><td class="r">'+brl(e.amt)+'</td></tr>'}).join('');
   return H('Despesas','Tudo o que foi lançado em Contas a Pagar')+
   '<div class="tiles t3"><div class="tile"><small>Total de despesas</small><b>'+brl(a.exp)+'</b><i>'+a.ex.length+(a.ex.length===1?' lançamento':' lançamentos')+'</i></div><div class="tile"><small>Peso sobre o faturamento</small><b>'+share(a.exp,a.fat)+'</b><i>'+(a.fat>0?'a cada R$ 100 faturados, '+brl(a.exp/a.fat*100)+' foram gastos':'sem faturamento no ano')+'</i></div>'+
   '<div class="tile gold name"><small>Maior categoria</small><b>'+big[1]+'</b><i>'+brl(a.EC[big[0]].v)+' · '+share(a.EC[big[0]].v,a.exp)+' das despesas</i></div></div>'+
@@ -10468,7 +10470,7 @@ function sDespesas(a){var mxc=Math.max.apply(null,CATKEYS.map(function(k){return
   (a.outros.length?'<h3>Maiores lançamentos em Outro</h3><table><thead><tr><th>Data</th><th>Descrição</th><th class="r">Valor</th></tr></thead><tbody>'+orr+'</tbody></table>':'')+
   (w.length?'<div class="callout warn"><b>Para o balancete ficar completo:</b> '+w.map(function(c){return esc(c[2])}).join(' ')+' Veja a conferência na última página.</div>':'')}
 function sNotas(a){var ck=checks(a);
-  var defs=[['Faturamento','soma do valor dos atendimentos confirmados e realizados no ano, pela data do atendimento. Cancelados ficam de fora.'],['Recebido','atendimentos marcados como pagos, mais o valor já recebido nos pagamentos parciais.'],['A receber','faturamento menos recebido. Inclui atendimentos futuros ainda não pagos.'],['Despesas','somente o que foi lançado em Contas a Pagar, pela data do lançamento.'],['Resultado do ano','recebido menos despesas. Os pagamentos parciais entram no recebido, então pode diferir do Resumo Financeiro, que considera só os atendimentos marcados como pagos.'],['Ticket médio','faturamento dividido pelos atendimentos com valor. Retornos e avaliações sem cobrança não entram na conta.'],['Cidades','atendimentos agrupados pela cidade registrada em cada agendamento. Despesas não têm cidade, então o resultado por cidade não é calculado.'],['Clientes','identificados pelo nome e telefone informados no agendamento. A mesma pessoa agendando com nomes ou telefones diferentes aparece como mais de um cliente.'],['Novos no ano','clientes cujo primeiro atendimento registrado no sistema foi neste ano.']];
+  var defs=[['Faturamento','soma do valor dos atendimentos confirmados e realizados no ano, pela data do atendimento. Cancelados ficam de fora. Em ano em andamento, entram também os já agendados para as próximas datas.'],['Recebido','atendimentos marcados como pagos, mais o valor já recebido nos pagamentos parciais (nunca acima do valor do atendimento).'],['A receber','faturamento menos recebido. Inclui atendimentos futuros ainda não pagos.'],['Despesas','somente o que foi lançado em Contas a Pagar, pela data do lançamento.'],['Resultado do ano','recebido menos despesas. Os pagamentos parciais entram no recebido, então pode diferir do Resumo Financeiro, que considera só os atendimentos marcados como pagos.'],['Ticket médio','faturamento dividido pelos atendimentos com valor. Retornos e avaliações sem cobrança não entram na conta.'],['Procedimentos e cidades','agrupados pelo cadastro atual (se você renomeou um procedimento ou cidade, tudo aparece sob o nome novo). Por isso podem diferir do Cockpit, que usa o nome gravado em cada agendamento na época.'],['Cidades','atendimentos agrupados pela cidade do agendamento. Despesas não têm cidade, então o resultado por cidade não é calculado.'],['Clientes','identificados pelo telefone. A mesma pessoa com dois telefones aparece como dois clientes.'],['Novos no ano','clientes cujo primeiro atendimento registrado no sistema foi neste ano.']];
   return H('Notas e critérios','Como cada número deste relatório foi calculado')+
   '<ul style="list-style:none;display:flex;flex-direction:column;gap:7px;font-size:9.2pt;line-height:1.5;padding:0">'+defs.map(function(x){return '<li style="border-left:3px solid var(--line);padding-left:10px"><b>'+x[0]+':</b> '+x[1]+'</li>'}).join('')+'</ul>'+
   '<h3>Conferência deste fechamento</h3><ul style="list-style:none;display:flex;flex-direction:column;gap:6px;font-size:9pt;padding:0">'+ck.map(function(c){return '<li style="border-left:3px solid '+(c[0]==='ok'?'var(--ok)':c[0]==='warn'?'var(--warn)':'var(--line)')+';padding-left:10px"><b>'+c[1]+'.</b> '+esc(c[2])+' '+esc(c[3]||'')+'</li>'}).join('')+'</ul>'+
