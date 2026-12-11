@@ -12,6 +12,9 @@ describe('WhatsApp automático após agendar', () => {
   test('Bella: dispara só se salvou e tem telefone, 1x por agendamento', () => {
     expect(chat).toMatch(/saved && selfDigits\.length >= 10 && !bk\._waAuto/);
     expect(chat).toMatch(/_waAuto: false/);
+    expect(chat).toMatch(/bellaHg/);
+    expect(idx).toMatch(/id="wa-wait"/);
+    expect(idx).toMatch(/}, 3000\);/);
     expect(chat).toMatch(/btn-whatsapp/); // botões existentes preservados
     expect(chat).toMatch(/btn-gcal/);
   });

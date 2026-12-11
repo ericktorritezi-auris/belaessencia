@@ -865,6 +865,8 @@ tr.drag-over{border-top:2.5px solid var(--rose)!important}
         <div class="succ-icon">✓</div>
         <h2>Agendado <em style="color:var(--rose)">com sucesso</em>! 🎉</h2>
         <p id="succ-txt"></p>
+        <div id="wa-wait" style="display:none;align-items:center;justify-content:center;gap:8px;margin:0 auto 14px;padding:10px 14px;border-radius:12px;background:#FFF6E5;color:#7A5A12;font-size:13.5px;line-height:1.4;text-align:left" role="status" aria-live="polite"><span class="wa-hg" style="font-size:22px;display:inline-block">⏳</span><span>Aguarde, abrindo o WhatsApp para salvar na sua agenda…</span></div>
+        <style>@keyframes waHg{0%{transform:rotate(0)}50%{transform:rotate(180deg)}100%{transform:rotate(180deg)}}.wa-hg{animation:waHg 1.6s ease-in-out infinite}</style>
         <div id="succ-location"></div>
         <a id="wa-link" href="#" target="_blank" class="btn btn-wa" style="margin:0 auto 14px"><span id="wa-link-label">💬 Falar com a profissional</span></a>
         <button id="wa-self-btn" class="btn btn-wa" onclick="sendWaSelf()" style="background:var(--rose);border-color:var(--rose);margin:0 auto 14px;display:none">
@@ -2633,6 +2635,7 @@ function resetBooking() {
   Object.keys(_promoCache).forEach(k => delete _promoCache[k]); // limpa cache por cidade
   document.getElementById('f-name').value = '';
   document.getElementById('f-phone').value = '';
+  const _w = document.getElementById('wa-wait'); if (_w) _w.style.display = 'none';
   goStep(1);
 }
 
@@ -3250,7 +3253,13 @@ async function confirmBooking() {
     if (BK.phone && !BK._waAuto) {
       BK._waAuto = true;
       const _bkRef = BK;
-      setTimeout(function(){ if (BK === _bkRef) sendWaSelf(true); }, 2000);
+      const _wait = document.getElementById('wa-wait');
+      if (_wait) _wait.style.display = 'flex';
+      setTimeout(function(){
+        if (BK === _bkRef) sendWaSelf(true);
+        else if (_wait) _wait.style.display = 'none';
+      }, 3000);
+      window.addEventListener('pageshow', function(e){ if (e.persisted && _wait) _wait.style.display = 'none'; }, { once: true });
     }
 
   } catch(e) {
