@@ -8734,14 +8734,17 @@ app.get('/api/route-panels/:id', requireAdmin, requireMapa, async (req, res) => 
 app.put('/api/route-panels/:id', requireAdmin, requireMapa, async (req, res) => {
   try {
     const { city_id, city_name, exec_date, aux_name, aux_phone, commission_pct } = req.body;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(exec_date||'')) || !aux_name || !aux_phone) {
+      return res.status(400).json({ error: 'Informe data, nome e WhatsApp da auxiliar' });
+    }
     const { rows } = await req.db(
       `UPDATE route_panels SET
-         city_id=$1, city_name=$2, exec_date=$3,
+         city_id=COALESCE($1, city_id), city_name=COALESCE($2, city_name), exec_date=$3,
          aux_name=$4, aux_phone=$5, commission_pct=$6,
          updated_at=NOW()
        WHERE id=$7 AND status NOT IN ('approved','expired')
        RETURNING *`,
-      [city_id||null, city_name, exec_date, aux_name, aux_phone, commission_pct||30, req.params.id]
+      [city_id||null, city_name||null, exec_date, aux_name, aux_phone, commission_pct||30, req.params.id]
     );
     if (!rows.length) return res.status(404).json({ error: 'Painel não encontrado ou já encerrado' });
     res.json(rows[0]);
