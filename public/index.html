@@ -4497,6 +4497,7 @@ async function initLembretes() {
           (!sent&&!conf&&!canc ? '<button onclick="sendReminder(\'' + pid + '\',\'' + pph + '\',\'' + pnm + '\',\'' + ppr + '\',\'' + pst + '\',\'' + pet + '\')" class="btn btn-primary" style="font-size:12px;padding:7px 12px">📲 Enviar WhatsApp</button>' : '') +
           (sent ? '<button onclick="sendReminder(\'' + pid + '\',\'' + pph + '\',\'' + pnm + '\',\'' + ppr + '\',\'' + pst + '\',\'' + pet + '\')" class="btn btn-secondary" style="font-size:12px;padding:7px 12px">📲 Reenviar</button>' : '') +
           (canc ? '<button onclick="cancelFromReminder(\'' + pid + '\')" class="btn btn-secondary" style="font-size:12px;padding:7px 12px;color:var(--error);border-color:var(--error)">❌ Cancelar na agenda</button>' : '') +
+          ((conf||canc) ? '<button onclick="setReminderStatus(\'' + pid + '\',\'pending\')" class="btn btn-secondary" style="font-size:12px;padding:7px 12px">↩️ Desfazer</button>' : '') +
           (!conf&&!canc ? '<button onclick="setReminderStatus(\'' + pid + '\',\'confirmed\')" class="btn btn-secondary" style="font-size:12px;padding:7px 12px">✅ Confirmado</button>' : '') +
           (!conf&&!canc ? '<button onclick="setReminderStatus(\'' + pid + '\',\'cancelled\')" class="btn btn-secondary" style="font-size:12px;padding:7px 12px">❌ Cancelado</button>' : '') +
         '</div>' +

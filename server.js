@@ -3130,50 +3130,30 @@ app.patch('/api/appointments/:id/reminder-status', requireAdmin, async (req, res
 });
 
 // ── Confirmação/Cancelamento pelo cliente (rota pública) ──────────────────────
-app.get('/confirmar', async (req, res) => {
-  const { token } = req.query;
-  if (!token) return res.status(400).send(pageFeedback('❌', 'Link inválido', 'Este link não é válido.'));
-  try {
-    const { rows: tns } = await pool.query(
-      "SELECT schema_name FROM tenants WHERE active=TRUE AND schema_name IS NOT NULL"
-    ).catch(() => ({ rows: [] }));
-    for (const tn of tns) {
-      try {
-        const { rows } = await pool.query(
-          `UPDATE "${tn.schema_name}".appointments SET reminder_status='confirmed'
-           WHERE reminder_token=$1 AND reminder_status='sent' RETURNING id`,
-          [token]
-        );
-        if (rows.length) {
-          // Push para o profissional
-          try {
-            const appt = rows[0];
-            const { rows: tns2 } = await pool.query(
-              `SELECT id FROM tenants WHERE schema_name=$1 LIMIT 1`, [tn.schema_name]
-            ).catch(() => ({ rows: [] }));
-            const tenantId = tns2[0]?.id || null;
-            const { rows: apptData } = await pool.query(
-              `SELECT name, proc_name, st FROM "${tn.schema_name}".appointments WHERE id=$1`, [appt.id]
-            ).catch(() => ({ rows: [] }));
-            if (apptData[0]) {
-              const subs = await getSubsByRole('admin', tenantId);
-              await sendPush(subs,
-                '✅ Presença confirmada!',
-                `${apptData[0].name} confirmou a agenda de amanhã · ${String(apptData[0].proc_name)} às ${String(apptData[0].st).slice(0,5)}`,
-                { url: '/#admin', type: 'reminder_confirmed' }
-              );
-            }
-          } catch(pe) {}
-          return res.send(pageFeedback('✅', 'Presença confirmada!', 'Sua presença foi confirmada. Até breve!'));
-        }
-      } catch {}
-    }
-    res.send(pageFeedback('⚠️', 'Link já utilizado', 'Este link já foi processado anteriormente.'));
-  } catch(err) { res.status(500).send(pageFeedback('❌', 'Erro', err.message)); }
-});
+// IMPORTANTE: abrir o link (GET) NÃO altera nada. Prévias do WhatsApp, antivírus e
+// verificadores abrem links sozinhos; o status só muda quando a cliente toca no botão (POST).
+function reminderToken(req) {
+  return String(req.query.token || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 64);
+}
 
-app.get('/cancelar', async (req, res) => {
-  const { token } = req.query;
+function reminderChoicePage(token) {
+  const q = encodeURIComponent(token);
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Confirmar presença</title>
+  <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Segoe UI',sans-serif;background:#FAF7F2;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+  .card{background:#fff;border-radius:20px;padding:36px 28px;text-align:center;width:100%;max-width:360px;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+  .icon{font-size:48px;margin-bottom:14px}.title{font-size:21px;font-weight:700;color:#1A1214;margin-bottom:8px}.msg{font-size:14px;color:#8A6B76;line-height:1.6;margin-bottom:22px}
+  form{margin:0 0 12px}button{width:100%;border:0;border-radius:14px;padding:15px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit}
+  .ok{background:#2D7D52;color:#fff}.no{background:#fff;color:#C4564A;border:1.5px solid #C4564A}</style></head>
+  <body><div class="card"><div class="icon">📅</div><div class="title">Sua sessão de amanhã</div>
+  <div class="msg">Toque em um dos botões para responder.</div>
+  <form method="POST" action="/confirmar?token=${q}"><button class="ok" type="submit">✅ Confirmar minha presença</button></form>
+  <form method="POST" action="/cancelar?token=${q}"><button class="no" type="submit">❌ Preciso cancelar</button></form></div></body></html>`;
+}
+
+// GET: só mostra a página de escolha (somente leitura)
+async function reminderShow(req, res) {
+  const token = reminderToken(req);
+  res.set('Cache-Control', 'no-store');
   if (!token) return res.status(400).send(pageFeedback('❌', 'Link inválido', 'Este link não é válido.'));
   try {
     const { rows: tns } = await pool.query(
@@ -3182,9 +3162,34 @@ app.get('/cancelar', async (req, res) => {
     for (const tn of tns) {
       try {
         const { rows } = await pool.query(
-          `UPDATE "${tn.schema_name}".appointments SET reminder_status='cancelled'
+          `SELECT reminder_status FROM "${tn.schema_name}".appointments WHERE reminder_token=$1 LIMIT 1`, [token]
+        );
+        if (rows.length) {
+          if (rows[0].reminder_status === 'sent') return res.send(reminderChoicePage(token));
+          if (rows[0].reminder_status === 'confirmed') return res.send(pageFeedback('✅', 'Presença já confirmada', 'Sua presença já está confirmada. Até breve!'));
+          if (rows[0].reminder_status === 'cancelled') return res.send(pageFeedback('✅', 'Cancelamento já registrado', 'Seu cancelamento já foi registrado.'));
+        }
+      } catch {}
+    }
+    res.send(pageFeedback('⚠️', 'Link já utilizado', 'Este link já foi processado anteriormente.'));
+  } catch(err) { res.status(500).send(pageFeedback('❌', 'Erro', err.message)); }
+}
+
+// POST: aplica a resposta da cliente (confirmar ou cancelar)
+async function reminderApply(req, res, action) {
+  const token = reminderToken(req);
+  const isConfirm = action === 'confirmed';
+  if (!token) return res.status(400).send(pageFeedback('❌', 'Link inválido', 'Este link não é válido.'));
+  try {
+    const { rows: tns } = await pool.query(
+      "SELECT schema_name FROM tenants WHERE active=TRUE AND schema_name IS NOT NULL"
+    ).catch(() => ({ rows: [] }));
+    for (const tn of tns) {
+      try {
+        const { rows } = await pool.query(
+          `UPDATE "${tn.schema_name}".appointments SET reminder_status=$2
            WHERE reminder_token=$1 AND reminder_status='sent' RETURNING id`,
-          [token]
+          [token, action]
         );
         if (rows.length) {
           // Push para o profissional
@@ -3200,19 +3205,26 @@ app.get('/cancelar', async (req, res) => {
             if (apptData[0]) {
               const subs = await getSubsByRole('admin', tenantId);
               await sendPush(subs,
-                '❌ Agendamento cancelado',
-                `${apptData[0].name} cancelou a agenda de amanhã · ${String(apptData[0].proc_name)} às ${String(apptData[0].st).slice(0,5)}`,
-                { url: '/#admin', type: 'reminder_cancelled' }
+                isConfirm ? '✅ Presença confirmada!' : '❌ Agendamento cancelado',
+                `${apptData[0].name} ${isConfirm ? 'confirmou' : 'cancelou'} a agenda de amanhã · ${String(apptData[0].proc_name)} às ${String(apptData[0].st).slice(0,5)}`,
+                { url: '/#admin', type: isConfirm ? 'reminder_confirmed' : 'reminder_cancelled' }
               );
             }
           } catch(pe) {}
-          return res.send(pageFeedback('✅', 'Cancelamento registrado', 'Seu cancelamento foi registrado. O profissional será notificado.'));
+          return res.send(isConfirm
+            ? pageFeedback('✅', 'Presença confirmada!', 'Sua presença foi confirmada. Até breve!')
+            : pageFeedback('✅', 'Cancelamento registrado', 'Seu cancelamento foi registrado. O profissional será notificado.'));
         }
       } catch {}
     }
     res.send(pageFeedback('⚠️', 'Link já utilizado', 'Este link já foi processado anteriormente.'));
   } catch(err) { res.status(500).send(pageFeedback('❌', 'Erro', err.message)); }
-});
+}
+
+app.get('/confirmar', reminderShow);
+app.get('/cancelar', reminderShow);
+app.post('/confirmar', (req, res) => reminderApply(req, res, 'confirmed'));
+app.post('/cancelar', (req, res) => reminderApply(req, res, 'cancelled'));
 
 function pageFeedback(icon, title, msg) {
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
