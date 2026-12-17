@@ -4514,16 +4514,18 @@ async function sendReminder(apptId, phone, name, proc, st, et) {
     var res = await PATCH('/api/appointments/' + apptId + '/reminder-sent', {});
     var token = res.reminder_token;
     var base = window.location.origin;
-    var confirmUrl  = base + '/confirmar?token=' + token;
-    var cancelarUrl = base + '/cancelar?token=' + token;
+    var linkUrl = base + '/c/' + token;
     var stFmt = (st||'').slice(0,5);
     var tomorrow2 = new Date(); tomorrow2.setDate(tomorrow2.getDate()+1);
     var MS3 = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
     var DS3 = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
     var dLabel2 = DS3[tomorrow2.getDay()] + ', ' + tomorrow2.getDate() + ' de ' + MS3[tomorrow2.getMonth()];
-    var msg = 'Olá ' + name + '! 😊 Lembrando sua sessão de *' + proc + '* amanhã, *' + dLabel2 + '* às *' + stFmt + '*.\n\n' +
-      '✅ Confirmar: ' + confirmUrl + '\n' +
-      '❌ Cancelar: ' + cancelarUrl + '\n\n' +
+    var msg = 'Olá, ' + name + '! 😊\n\n' +
+      'Sua sessão de *' + proc + '* é amanhã:\n' +
+      '📅 *' + dLabel2 + ', às ' + stFmt + '*\n\n' +
+      '*✅ CONFIRMAR OU ❌ CANCELAR*\n' +
+      'Para confirmar ou cancelar sua agenda, clique no link abaixo:\n' +
+      linkUrl + '\n\n' +
       'Aguardamos você! 🙏';
     var wa = 'https://wa.me/55' + phone.replace(/\D/g,'') + '?text=' + encodeURIComponent(msg);
     window.open(wa, '_blank');

@@ -3104,7 +3104,7 @@ app.get('/api/appointments/reminders', requireAdmin, async (req, res) => {
 // ── Lembretes: marcar disparo enviado e gerar token ──────────────────────────
 app.patch('/api/appointments/:id/reminder-sent', requireAdmin, async (req, res) => {
   const crypto = require('crypto');
-  const token = crypto.randomBytes(24).toString('hex');
+  const token = crypto.randomBytes(8).toString('hex'); // 16 caracteres: link curto (64 bits)
   try {
     const { rows } = await req.db(
       `UPDATE appointments SET reminder_status='sent', reminder_token=$1
@@ -3133,12 +3133,13 @@ app.patch('/api/appointments/:id/reminder-status', requireAdmin, async (req, res
 // IMPORTANTE: abrir o link (GET) NÃO altera nada. Prévias do WhatsApp, antivírus e
 // verificadores abrem links sozinhos; o status só muda quando a cliente toca no botão (POST).
 function reminderToken(req) {
-  return String(req.query.token || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 64);
+  return String((req.params && req.params.token) || (req.query && req.query.token) || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 64);
 }
 
 function reminderChoicePage(token) {
   const q = encodeURIComponent(token);
-  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Confirmar presença</title>
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Confirme sua sessão de amanhã</title>
+  <meta property="og:title" content="Confirme sua sessão de amanhã"><meta property="og:description" content="Toque para confirmar ou cancelar"><meta property="og:type" content="website">
   <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Segoe UI',sans-serif;background:#FAF7F2;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
   .card{background:#fff;border-radius:20px;padding:36px 28px;text-align:center;width:100%;max-width:360px;box-shadow:0 4px 24px rgba(0,0,0,.08)}
   .icon{font-size:48px;margin-bottom:14px}.title{font-size:21px;font-weight:700;color:#1A1214;margin-bottom:8px}.msg{font-size:14px;color:#8A6B76;line-height:1.6;margin-bottom:22px}
@@ -3221,6 +3222,7 @@ async function reminderApply(req, res, action) {
   } catch(err) { res.status(500).send(pageFeedback('❌', 'Erro', err.message)); }
 }
 
+app.get('/c/:token', reminderShow);
 app.get('/confirmar', reminderShow);
 app.get('/cancelar', reminderShow);
 app.post('/confirmar', (req, res) => reminderApply(req, res, 'confirmed'));

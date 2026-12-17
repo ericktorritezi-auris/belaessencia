@@ -6,7 +6,7 @@ const SERVER = fs.readFileSync(path.join(__dirname,'..','..','server.js'),'utf8'
 const INDEX = fs.readFileSync(path.join(__dirname,'..','..','public','index.html'),'utf8');
 const MANUAL = fs.readFileSync(path.join(__dirname,'..','..','public','manual-profissional.html'),'utf8');
 const A = SERVER.indexOf('function reminderToken(req)');
-const B = SERVER.indexOf("app.get('/confirmar'");
+const B = SERVER.indexOf("app.get('/c/:token'");
 const src = SERVER.slice(A, B) + '\nreturn { reminderShow, reminderApply };';
 const SCHEMA = 'tenant_rem_test';
 let pool, client, fns, pushes = [];
@@ -53,6 +53,20 @@ test('GET depois de confirmado informa e não altera; token inválido/sem token'
   expect(await call(fns.reminderShow, '')).toContain('Link inválido');
   expect(await call(fns.reminderApply, "x'; DROP TABLE appointments;--", 'confirmed')).toContain('já foi processado');
   expect((await client.query('SELECT count(*) c FROM appointments')).rows[0].c).toBe('2');
+});
+test('link curto /c/:token (token vindo da rota) mostra a página sem alterar', async () => {
+  let out = ''; const res = { set(){}, status(){ return { send: x => { out = x; } }; }, send: x => { out = x; } };
+  await fns.reminderShow({ params:{ token:'tok1abc' }, query:{} }, res);
+  expect(out).toContain('Confirmar minha presença');
+  expect(out).toContain('og:title');
+  expect(await st('a1')).toBe('sent');
+});
+test('mensagem e token curto', () => {
+  expect(SERVER).toMatch(/app\.get\('\/c\/:token', reminderShow\)/);
+  expect(SERVER).toMatch(/randomBytes\(8\)\.toString\('hex'\)/);
+  expect(INDEX).toMatch(/base \+ '\/c\/' \+ token/);
+  expect(INDEX).toMatch(/clique no link abaixo/);
+  expect(INDEX).not.toMatch(/\/confirmar\?token=' \+ token/);
 });
 test('rotas registradas e botão Desfazer / manual', () => {
   expect(SERVER).toMatch(/app\.get\('\/confirmar', reminderShow\)/);
