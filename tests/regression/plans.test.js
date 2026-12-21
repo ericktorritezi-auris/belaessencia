@@ -30,7 +30,9 @@ afterAll(async () => { await client.query(`DROP SCHEMA ${SCHEMA_PUBLIC} CASCADE`
 const call = async (key, req) => { let code = 200, body; const res = { status(c){ code = c; return this; }, json(b){ body = b; }, set(){} }; await handlers[key](req, res); return { code, body }; };
 
 test('migração cria os 2 planos com os valores novos, sem duplicar ao rodar 2x', async () => {
-  const { rows } = await client.query(`SELECT plan_type,setup_fee::float8 s,monthly_fee::float8 m FROM subscription_plans ORDER BY plan_type`);
+  const { rows } = await client.query(`SELECT plan_type,setup_fee::float8 s,monthly_fee::float8 m FROM subscription_plans`);
+  // ordena aqui: a ordem do banco muda conforme o idioma/collation do servidor (ex.: GitHub x local)
+  rows.sort((x, y) => (x.plan_type < y.plan_type ? -1 : x.plan_type > y.plan_type ? 1 : 0));
   expect(rows).toEqual([{ plan_type:'pro_plus', s:257, m:159 }, { plan_type:'profissional', s:199, m:99 }]);
 });
 test('cobrança automática usa o valor do plano do tenant', async () => {
