@@ -798,14 +798,14 @@ footer span { color: var(--rose) }
           <strong style="font-size:13.5px;color:var(--white)">Implantação</strong><br>
           <span style="font-size:11px">Configuração completa + treinamento</span>
         </div>
-        <div class="pricing-row-val">R$ 247<small>pagamento único</small></div>
+        <div class="pricing-row-val">R$ <span data-plan="profissional" data-f="setup">199</span><small>pagamento único</small></div>
       </div>
       <div class="pricing-row">
         <div class="pricing-row-label">
           <strong style="font-size:13.5px;color:var(--white)">Mensalidade</strong><br>
           <span style="font-size:11px">Acesso completo à plataforma</span>
         </div>
-        <div class="pricing-row-val">R$ 149<small>por mês</small></div>
+        <div class="pricing-row-val">R$ <span data-plan="profissional" data-f="monthly">99</span><small>por mês</small></div>
       </div>
       <div class="pricing-features">
         <ul>
@@ -828,20 +828,20 @@ footer span { color: var(--rose) }
       <div class="pricing-popular">✦ Mais Completo</div>
       <div class="pricing-badge">✦ Plano Pro Plus ✦</div>
       <div class="pricing-title">Pro Plus</div>
-      <div class="pricing-sub">Tudo do Profissional + Bella Chat IA + Mapa de Atendimento + Suporte Prioritário</div>
+      <div class="pricing-sub">Tudo do Profissional + Bella Chat IA + Mapa de Atendimento + Painel de Exibição Clínica</div>
       <div class="pricing-row">
         <div class="pricing-row-label">
           <strong style="font-size:13.5px;color:var(--white)">Implantação</strong><br>
           <span style="font-size:11px">Configuração completa + treinamento</span>
         </div>
-        <div class="pricing-row-val">R$ 287<small>pagamento único</small></div>
+        <div class="pricing-row-val">R$ <span data-plan="pro_plus" data-f="setup">257</span><small>pagamento único</small></div>
       </div>
       <div class="pricing-row">
         <div class="pricing-row-label">
           <strong style="font-size:13.5px;color:var(--white)">Mensalidade</strong><br>
           <span style="font-size:11px">Acesso completo à plataforma</span>
         </div>
-        <div class="pricing-row-val">R$ 189<small>por mês</small></div>
+        <div class="pricing-row-val">R$ <span data-plan="pro_plus" data-f="monthly">159</span><small>por mês</small></div>
       </div>
       <div class="pricing-features">
         <ul>
@@ -850,7 +850,7 @@ footer span { color: var(--rose) }
           <li class="feat-plus">Clientes agendam conversando, sem navegar por menus</li>
           <li class="feat-plus"><strong style="color:var(--gold)">Mapa de Atendimento</strong> — agenda para dias de atendimento externo</li>
           <li class="feat-plus">Integração com Google Agenda e Apple Calendar</li>
-          <li class="feat-plus">Suporte prioritário com atendimento preferencial</li>
+          <li class="feat-plus"><strong style="color:var(--gold)">Painel de Exibição Clínica</strong> — a agenda do dia em tempo real em um telão, por link exclusivo (só visualização)</li>
         </ul>
       </div>
       <a href="https://wa.me/5511949851250?text=Olá,%20quero%20contratar%20o%20Plano%20Pro%20Plus%20Belle%20Planner" class="pricing-cta" target="_blank">
@@ -1044,6 +1044,19 @@ footer span { color: var(--rose) }
 </footer>
 
 <script>
+// Valores vêm do menu Planos e Assinaturas (master); o texto da página é só o padrão caso a consulta falhe
+(function(){
+  try {
+    fetch('/api/public/plans', {cache:'no-store'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+      if (!d) return;
+      document.querySelectorAll('[data-plan]').forEach(function(el){
+        var p = d[el.getAttribute('data-plan')], v = p && p[el.getAttribute('data-f')];
+        if (typeof v === 'number' && isFinite(v)) el.textContent = Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',');
+      });
+    }).catch(function(){});
+  } catch(e) {}
+})();
+
 // Reveal on scroll
 const reveals = document.querySelectorAll('.reveal');
 const observer = new IntersectionObserver(entries => {

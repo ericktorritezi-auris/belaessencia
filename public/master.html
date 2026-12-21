@@ -350,6 +350,7 @@
       <div class="nav-section">Gestão</div>
       <div class="nav-item" id="nav-tenants" onclick="showSec('tenants')"><span class="nav-icon">🏢</span> Tenants</div>
       <div class="nav-item" id="nav-financial" onclick="showSec('financial')"><span class="nav-icon">💰</span> Financeiro</div>
+      <div class="nav-item" id="nav-plans" onclick="showSec('plans')"><span class="nav-icon">🏷️</span> Planos e Assinaturas</div>
       <div class="nav-sep"></div>
       <div class="nav-section">Sistema</div>
       <div class="nav-item" id="nav-lgpd" onclick="showSec('lgpd')"><span class="nav-icon">🔒</span> LGPD Tenants</div>
@@ -424,6 +425,24 @@
             <button class="btn btn-primary" onclick="openTenantModal()">+ Novo tenant</button>
           </div>
           <div id="tenants-table"></div>
+        </div>
+      </div>
+
+      <!-- PLANOS E ASSINATURAS -->
+      <div class="sec" id="sec-plans">
+        <div class="table-card" style="margin-bottom:16px">
+          <div class="table-head"><div class="table-title">🏷️ Planos e Assinaturas</div></div>
+          <div style="padding:6px 24px 4px;font-size:12.5px;color:var(--muted);line-height:1.6">
+            Fonte única dos valores. O que você salvar aqui alimenta a página Pro, o cadastro e a edição de tenants,
+            o onboarding, as cobranças automáticas (implantação e mensalidade), o Pix copia e cola e o QR Code dos e-mails.
+            A isenção continua sendo definida em cada tenant.
+          </div>
+          <div id="plans-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;padding:16px 24px 22px"></div>
+        </div>
+        <div class="table-card">
+          <div class="table-head"><div class="table-title">👥 Tenants por plano</div></div>
+          <div style="padding:6px 24px 4px;font-size:12px;color:var(--muted)">Somente leitura. Mostra o valor gravado no cadastro de cada tenant; a cobrança automática usa o valor do plano acima.</div>
+          <div id="plans-tenants" style="overflow-x:auto"></div>
         </div>
       </div>
 
@@ -710,9 +729,15 @@
         <div class="fg"><label>Senha inicial * (mín. 6 caracteres)</label><input class="fi" id="t-adminpass" type="text" placeholder="Obrigatório" required minlength="6" style="border-color:var(--yellow)"></div>
       </div>
       <div class="fg"><label>E-mail remetente</label><input class="fi" id="t-fromemail" placeholder="noreply@belaessencia.app.br"></div>
+      <div class="fg"><label>Plano</label>
+        <select class="fi" id="t-plan" style="appearance:auto" onchange="applyNewTenantPlan()">
+          <option value="profissional">Profissional</option>
+          <option value="pro_plus">Pro Plus</option>
+        </select>
+      </div>
       <div class="fg-row">
-        <div class="fg"><label>Mensalidade (R$)</label><input class="fi" id="t-monthly" type="number" value="100" min="0" step="0.01" placeholder="100.00"></div>
-        <div class="fg"><label>Setup / Implantação (R$)</label><input class="fi" id="t-setup" type="number" value="200" min="0" step="0.01"></div>
+        <div class="fg"><label>Mensalidade (R$)</label><input class="fi" id="t-monthly" type="number" value="99" min="0" step="0.01" placeholder="99.00"></div>
+        <div class="fg"><label>Setup / Implantação (R$)</label><input class="fi" id="t-setup" type="number" value="199" min="0" step="0.01"></div>
       </div>
       <div class="fg"><label>Logo URL</label><input class="fi" id="t-logo" placeholder="https://..."></div>
       <div id="provision-steps" style="display:none;background:var(--surface);border-radius:8px;padding:12px 14px;margin-bottom:12px"></div>
@@ -959,7 +984,7 @@ function fmtCurr(v) {
   return `R$ ${Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}`;
 }
 
-const SEC_TITLES = { dashboard:'Dashboard', alerts:'Alertas', tenants:'Tenants', financial:'Financeiro', health:'Saúde do Sistema', logs:'Logs', profile:'Meu Perfil', pipeline:'Pipeline de Vendas', comms:'Comunicações' };
+const SEC_TITLES = { dashboard:'Dashboard', alerts:'Alertas', tenants:'Tenants', financial:'Financeiro', plans:'Planos e Assinaturas', health:'Saúde do Sistema', logs:'Logs', profile:'Meu Perfil', pipeline:'Pipeline de Vendas', comms:'Comunicações' };
 let _tenants = [];
 let _editId   = null;
 
@@ -1013,6 +1038,7 @@ function showSec(name) {
 
   if (name === 'tenants')   renderTenants();
   if (name === 'financial') { loadFinancial(); loadRevenueProjection(); }
+  if (name === 'plans')     loadPlansSec();
   if (name === 'logs')      loadLogs();
   if (name === 'alerts')    renderAlerts();
   if (name === 'health')    loadHealth();
@@ -1032,6 +1058,7 @@ async function init() {
   }, 1000);
   // Load profile for avatar display
   loadProfile();
+  loadPlansData();
   loadDashboard();
 }
 
@@ -1240,6 +1267,7 @@ function openTenantModal() {
   // Set default expiry to 1 month from today
   const exp = new Date(); exp.setMonth(exp.getMonth()+1);
   document.getElementById('t-expires').value = exp.toISOString().slice(0,10);
+  applyNewTenantPlan();
   document.getElementById('modal-tenant-bg').classList.remove('hidden');
 }
 
@@ -1348,6 +1376,7 @@ async function saveTenant() {
     setup_amount:   document.getElementById('t-setup').value,
     monthly_fee:    document.getElementById('t-monthly').value,
     setup_fee:      document.getElementById('t-setup').value,
+    plan_type:      document.getElementById('t-plan').value,
   };
   if (!body.slug || !body.name || !body.owner_email) {
     toast('Slug, nome e e-mail são obrigatórios', 'err'); return;
@@ -1457,15 +1486,15 @@ async function openEditModal(id) {
           onclick="applyPlan('profissional')"
           style="border:2px solid ${(t.plan_type||'profissional')==='profissional'?'var(--rose)':'var(--border)'};background:${(t.plan_type||'profissional')==='profissional'?'rgba(155,77,106,.08)':'transparent'};border-radius:10px;padding:11px 14px;cursor:pointer;text-align:left;transition:all .2s;font-family:inherit">
           <div class="plan-preset-name" style="font-weight:800;font-size:13px;color:${(t.plan_type||'profissional')==='profissional'?'var(--rose)':'var(--text)'}">Profissional</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:3px">Implantação: R$ 247</div>
-          <div style="font-size:11px;color:var(--muted)">Mensalidade: R$ 149/mês</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px">Implantação: R$ ${PLANS.profissional.setup}</div>
+          <div style="font-size:11px;color:var(--muted)">Mensalidade: R$ ${PLANS.profissional.monthly}/mês</div>
         </button>
         <button type="button" id="plan-btn-pro-plus" class="plan-preset-btn"
           onclick="applyPlan('pro_plus')"
           style="border:2px solid ${t.plan_type==='pro_plus'?'var(--rose)':'var(--border)'};background:${t.plan_type==='pro_plus'?'rgba(155,77,106,.08)':'transparent'};border-radius:10px;padding:11px 14px;cursor:pointer;text-align:left;transition:all .2s;font-family:inherit">
           <div class="plan-preset-name" style="font-weight:800;font-size:13px;color:${t.plan_type==='pro_plus'?'var(--rose)':'var(--text)'}">Pro Plus</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:3px">Implantação: R$ 287</div>
-          <div style="font-size:11px;color:var(--muted)">Mensalidade: R$ 189/mês</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px">Implantação: R$ ${PLANS.pro_plus.setup}</div>
+          <div style="font-size:11px;color:var(--muted)">Mensalidade: R$ ${PLANS.pro_plus.monthly}/mês</div>
         </button>
       </div>
     </div>
@@ -2898,10 +2927,63 @@ async function sendMasterPush() {
 }
 
 // ── Planos pré-formatados ──────────────────────────────────────────────────
-const PLANS = {
-  profissional: { setup: 247, monthly: 149, label: 'Profissional' },
-  pro_plus:     { setup: 287, monthly: 189, label: 'Pro Plus'     },
+// Valores vêm do banco (menu Planos e Assinaturas); estes são só o ponto de partida
+let PLANS = {
+  profissional: { setup: 199, monthly: 99,  label: 'Profissional' },
+  pro_plus:     { setup: 257, monthly: 159, label: 'Pro Plus'     },
 };
+async function loadPlansData() {
+  try {
+    const d = await GET('/master/api/plans');
+    Object.keys(d).forEach(k => {
+      PLANS[k] = { setup: Number(d[k].setup_fee), monthly: Number(d[k].monthly_fee), label: d[k].label };
+    });
+  } catch (e) { /* mantém os valores atuais em memória */ }
+}
+function applyNewTenantPlan() {
+  const p = PLANS[document.getElementById('t-plan').value]; if (!p) return;
+  document.getElementById('t-monthly').value = p.monthly;
+  document.getElementById('t-setup').value   = p.setup;
+}
+async function loadPlansSec() {
+  await loadPlansData();
+  const box = document.getElementById('plans-cards');
+  box.innerHTML = Object.keys(PLANS).map(k => `
+    <div style="border:1px solid var(--border);border-radius:12px;padding:16px">
+      <div style="font-weight:800;font-size:15px;color:var(--rose);margin-bottom:12px">${PLANS[k].label}</div>
+      <div class="fg"><label>Implantação (R$)</label><input class="fi" id="pl-${k}-setup" type="number" min="0" step="0.01" value="${PLANS[k].setup}"></div>
+      <div class="fg"><label>Mensalidade (R$)</label><input class="fi" id="pl-${k}-monthly" type="number" min="0" step="0.01" value="${PLANS[k].monthly}"></div>
+      <button class="btn btn-primary" id="pl-${k}-btn" onclick="savePlan('${k}')">Salvar ${PLANS[k].label}</button>
+    </div>`).join('');
+  try {
+    const list = await GET('/master/api/tenants');
+    const money = v => 'R$ ' + Number(v||0).toFixed(2).replace('.', ',');
+    const rows = list.map(t => {
+      const pl = PLANS[t.plan_type] || PLANS.profissional;
+      const diff = Number(t.monthly_fee) !== pl.monthly || Number(t.setup_fee) !== pl.setup;
+      return `<tr>
+        <td style="padding:8px 12px">${t.business_name||t.name}${t.exempt?' <span style="color:var(--gold);font-size:11px">isento</span>':''}</td>
+        <td style="padding:8px 12px">${pl.label}</td>
+        <td style="padding:8px 12px">${money(t.setup_fee)} / ${money(t.monthly_fee)}</td>
+        <td style="padding:8px 12px;color:${diff?'var(--yellow)':'var(--green)'}">${diff?'diferente do plano':'igual ao plano'}</td></tr>`;
+    }).join('');
+    document.getElementById('plans-tenants').innerHTML = `<table style="width:100%;font-size:12.5px;border-collapse:collapse">
+      <thead><tr style="text-align:left;color:var(--muted)"><th style="padding:8px 12px">Tenant</th><th style="padding:8px 12px">Plano</th><th style="padding:8px 12px">Cadastro (impl. / mens.)</th><th style="padding:8px 12px">Situação</th></tr></thead>
+      <tbody>${rows}</tbody></table>`;
+  } catch (e) { document.getElementById('plans-tenants').textContent = 'Não foi possível carregar os tenants.'; }
+}
+async function savePlan(k) {
+  const setup = Number(document.getElementById('pl-'+k+'-setup').value);
+  const monthly = Number(document.getElementById('pl-'+k+'-monthly').value);
+  if (!(setup >= 0) || !(monthly >= 0) || isNaN(setup) || isNaN(monthly)) { toast('Informe valores válidos', 'err'); return; }
+  const btn = document.getElementById('pl-'+k+'-btn'); btn.disabled = true;
+  try {
+    await PUT('/master/api/plans/' + k, { setup_fee: setup, monthly_fee: monthly });
+    toast('Plano salvo — valores já valem para todo o sistema');
+    await loadPlansSec();
+  } catch (e) { toast(e.message, 'err'); }
+  finally { btn.disabled = false; }
+}
 function applyPlan(type) {
   const p = PLANS[type]; if (!p) return;
   const mEl = document.getElementById('e-monthly');

@@ -493,6 +493,9 @@ async function tenantMiddleware(req, res, next) {
     return next(); // todas as rotas deste subdomínio são públicas
   }
 
+  // Valores públicos dos planos (usados pela landing Pro) — em qualquer host
+  if (req.path === '/api/public/plans') return next();
+
   // Landing page Belle Planner Pro — não passa pelo tenant
   if (host === 'pro.belleplanner.com.br') {
     return res.sendFile(require('path').join(__dirname, 'public', 'pro.html'));
@@ -1341,6 +1344,18 @@ async function initDB() {
     // Migração: mensalidade por tenant
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS monthly_fee NUMERIC(8,2) NOT NULL DEFAULT 100.00`);
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS setup_fee NUMERIC(8,2) NOT NULL DEFAULT 200.00`);
+    // Planos e Assinaturas: fonte única dos valores de implantação e mensalidade
+    await client.query(`CREATE TABLE IF NOT EXISTS subscription_plans (
+      plan_type   VARCHAR(20) PRIMARY KEY,
+      label       VARCHAR(60) NOT NULL,
+      setup_fee   NUMERIC(8,2) NOT NULL,
+      monthly_fee NUMERIC(8,2) NOT NULL,
+      updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`);
+    await client.query(`INSERT INTO subscription_plans (plan_type,label,setup_fee,monthly_fee) VALUES
+      ('profissional','Profissional',199.00,99.00),
+      ('pro_plus','Pro Plus',257.00,159.00)
+      ON CONFLICT (plan_type) DO NOTHING`);
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS contract_status VARCHAR(20) NOT NULL DEFAULT 'accepted'`);
     await client.query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS contract_token VARCHAR(64)`);
     // Ana Paula: mensalidade 0 (cliente original)
@@ -1863,8 +1878,20 @@ app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 
 // Rotas estáticas dos QR Codes Pix — antes do tenantMiddleware
-app.get('/pix-qr/setup',   (req, res) => res.sendFile(require('path').join(__dirname, 'public', 'pix-setup.png')));
-app.get('/pix-qr/monthly', (req, res) => res.sendFile(require('path').join(__dirname, 'public', 'pix-monthly.png')));
+app.get('/pix-qr/:type', async (req, res, next) => {
+  const type = req.params.type;
+  if (type !== 'setup' && type !== 'monthly') return next();
+  const v = Number(req.query.v);
+  if (req.query.v !== undefined && Number.isFinite(v) && v > 0 && v < 100000 && QRCode) {
+    try {
+      const png = await QRCode.toBuffer(pixPayload(v, type), { width: 440, margin: 2 });
+      res.set('Content-Type', 'image/png');
+      return res.send(png);
+    } catch (e) { return res.status(500).end(); }
+  }
+  return res.sendFile(require('path').join(__dirname, 'public', type === 'setup' ? 'pix-setup.png' : 'pix-monthly.png'));
+});
+
 
 // Tenant middleware — detecta tenant por hostname (Fase 1 White Label)
 app.use(tenantMiddleware);
@@ -5995,6 +6022,56 @@ function requireMaster(req, res, next) {
   return res.status(401).json({ error: 'Não autorizado' });
 }
 
+// ── Planos e Assinaturas (fonte única de valores) ────────────────────────────
+const PLAN_DEFAULTS = {
+  profissional: { label: 'Profissional', setup_fee: 199, monthly_fee: 99  },
+  pro_plus:     { label: 'Pro Plus',     setup_fee: 257, monthly_fee: 159 },
+};
+async function getPlans() {
+  const out = JSON.parse(JSON.stringify(PLAN_DEFAULTS));
+  try {
+    const { rows } = await pool.query(`SELECT plan_type,label,setup_fee,monthly_fee FROM subscription_plans`);
+    rows.forEach(r => {
+      out[r.plan_type] = { label: r.label, setup_fee: Number(r.setup_fee), monthly_fee: Number(r.monthly_fee) };
+    });
+  } catch (e) { console.error('[Plans] leitura falhou, usando padrão:', e.message); }
+  return out;
+}
+// Valor da cobrança automática de um tenant: sempre o do plano dele
+async function planAmount(tenantId, type) {
+  const { rows } = await pool.query(`SELECT plan_type FROM tenants WHERE id=$1`, [tenantId]);
+  const plans = await getPlans();
+  const pl = plans[rows[0]?.plan_type] || plans.profissional;
+  return type === 'setup' ? pl.setup_fee : pl.monthly_fee;
+}
+
+app.get('/api/public/plans', async (req, res) => {
+  const pl = await getPlans();
+  const o = {};
+  Object.keys(pl).forEach(k => { o[k] = { setup: pl[k].setup_fee, monthly: pl[k].monthly_fee }; });
+  res.set('Cache-Control', 'no-store');
+  res.json(o);
+});
+app.get('/master/api/plans', requireMaster, async (req, res) => {
+  try { res.json(await getPlans()); } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.put('/master/api/plans/:type', requireMaster, async (req, res) => {
+  const type = req.params.type;
+  const sFee = Number(req.body.setup_fee), mFee = Number(req.body.monthly_fee);
+  const ok = v => Number.isFinite(v) && v >= 0 && v <= 99999;
+  if (!PLAN_DEFAULTS[type]) return res.status(404).json({ error: 'Plano inexistente' });
+  if (!ok(sFee) || !ok(mFee)) return res.status(400).json({ error: 'Valores inválidos' });
+  try {
+    await pool.query(
+      `INSERT INTO subscription_plans (plan_type,label,setup_fee,monthly_fee,updated_at)
+       VALUES ($1,$2,$3,$4,NOW())
+       ON CONFLICT (plan_type) DO UPDATE SET setup_fee=$3, monthly_fee=$4, updated_at=NOW()`,
+      [type, PLAN_DEFAULTS[type].label, sFee.toFixed(2), mFee.toFixed(2)]);
+    await logAction(null, 'plan_updated', `Plano ${type}: implantação R$ ${sFee.toFixed(2)} · mensalidade R$ ${mFee.toFixed(2)}`);
+    res.json({ ok: true, plans: await getPlans() });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 async function logAction(tenantId, action, details) {
   try {
     await pool.query(
@@ -6098,7 +6175,7 @@ app.post('/master/api/tenants', requireMaster, async (req, res) => {
     domain_custom, subdomain, plan_expires_at,
     business_name, tagline, primary_color, secondary_color,
     logo_url, whatsapp_number, resend_from_email, admin_user, admin_pass,
-    setup_amount
+    setup_amount, plan_type: newPlanType
   } = req.body;
   if (!slug || !name || !owner_email) {
     return res.status(400).json({ error: 'slug, name e owner_email são obrigatórios' });
@@ -6130,8 +6207,10 @@ app.post('/master/api/tenants', requireMaster, async (req, res) => {
       });
     }
 
-    const mFee = req.body.monthly_fee !== undefined ? Number(req.body.monthly_fee) : 100;
-    const sFee = req.body.setup_fee    !== undefined ? Number(req.body.setup_fee)    : 200;
+    const _plans = await getPlans();
+    const _pl = _plans[newPlanType] || _plans.profissional;
+    const mFee = req.body.monthly_fee !== undefined ? Number(req.body.monthly_fee) : _pl.monthly_fee;
+    const sFee = req.body.setup_fee    !== undefined ? Number(req.body.setup_fee)    : _pl.setup_fee;
     const isExempt = req.body.exempt === true || req.body.exempt === 'true';
     // Gera token único de aceite contratual para este tenant
     const contractToken = require('crypto').randomBytes(32).toString('hex');
@@ -6147,6 +6226,9 @@ app.post('/master/api/tenants', requireMaster, async (req, res) => {
        isExempt, mFee, sFee, contractToken]
     );
     const tenant = rows[0];
+    if (PLAN_DEFAULTS[newPlanType]) {
+      await client.query(`UPDATE tenants SET plan_type=$1 WHERE id=$2`, [newPlanType, tenant.id]);
+    }
     await client.query(
       `INSERT INTO tenant_configs
         (tenant_id,business_name,tagline,primary_color,secondary_color,
@@ -6642,9 +6724,9 @@ app.put('/master/api/tenants/:id/onboarding', requireMaster, async (req, res) =>
       if (!existing.length) {
         const { rows: payRows } = await pool.query(
           `INSERT INTO payments (tenant_id,type,amount,status,notes)
-           VALUES ($1,'setup',247.00,'pending','Gerado automaticamente ao concluir onboarding')
+           VALUES ($1,'setup',$2,'pending','Gerado automaticamente ao concluir onboarding')
            RETURNING *`,
-          [req.params.id]
+          [req.params.id, await planAmount(req.params.id, 'setup')]
         );
         // Busca dados do tenant para enviar email
         const { rows: tenantRows } = await pool.query(
@@ -6973,9 +7055,9 @@ app.patch('/master/api/tenants/:id/exempt', requireMaster, async (req, res) => {
       if (!existPay.length) {
         const { rows: payRows } = await pool.query(
           `INSERT INTO payments (tenant_id,type,amount,status,reference_month,notes)
-           VALUES ($1,'monthly',149.00,'pending',$2,'Gerado ao remover isenção — 1ª mensalidade')
+           VALUES ($1,'monthly',$3,'pending',$2,'Gerado ao remover isenção — 1ª mensalidade')
            RETURNING *`,
-          [req.params.id, refMonth]
+          [req.params.id, refMonth, await planAmount(req.params.id, 'monthly')]
         );
         // Busca dados do tenant para enviar email
         const { rows: tData } = await pool.query(
@@ -7521,9 +7603,9 @@ cron.schedule('0 11 * * *', async () => {
       if (!existPay.length) {
         const { rows: payRows } = await pool.query(
           `INSERT INTO payments (tenant_id,type,amount,status,reference_month,notes)
-           VALUES ($1,'monthly',149.00,'pending',$2,'Gerado automaticamente 3 dias antes do vencimento')
+           VALUES ($1,'monthly',$3,'pending',$2,'Gerado automaticamente 3 dias antes do vencimento')
            RETURNING *`,
-          [t.id, refMonth]
+          [t.id, refMonth, await planAmount(t.id, 'monthly')]
         );
         const payData = { ...payRows[0], ...t };
         sendPaymentEmail(payData).catch(e =>
@@ -8073,11 +8155,32 @@ async function notifyClientCompleted(appt) {
 }
 
 // ── Email de cobrança de pagamento (Pix) ─────────────────────────────────────
-const PIX_SETUP_COPY   = '00020126360014br.gov.bcb.pix0114+55119498512505204000053039865406247.005802BR5915ERICK TORRITEZI6009Sao Paulo62220518daqr943793650724616304960A';
-const PIX_MONTHLY_COPY = '00020126360014br.gov.bcb.pix0114+55119498512505204000053039865406149.005802BR5915ERICK TORRITEZI6009Sao Paulo62220518daqr943793651806576304452F';
-
+// Pix copia e cola gerado na hora com o valor da cobrança (mesma chave/recebedor de sempre)
+let QRCode = null;
+try { QRCode = require('qrcode'); } catch (e) { console.warn('[Pix] módulo qrcode ausente — e-mails seguem sem imagem do QR'); }
+const PIX_REFS = { setup: 'daqr94379365072461', monthly: 'daqr94379365180657' };
+function pixCrc16(str) {
+  let c = 0xFFFF;
+  for (const ch of Buffer.from(str, 'utf8')) {
+    c ^= ch << 8;
+    for (let i = 0; i < 8; i++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF;
+  }
+  return c.toString(16).toUpperCase().padStart(4, '0');
+}
+function pixPayload(amount, type) {
+  const tlv = (id, v) => id + String(v.length).padStart(2, '0') + v;
+  const body =
+    '000201' +
+    tlv('26', tlv('00', 'br.gov.bcb.pix') + tlv('01', '+5511949851250')) +
+    '52040000' + '5303986' +
+    tlv('54', Number(amount).toFixed(2)) +
+    '5802BR' + tlv('59', 'ERICK TORRITEZI') + tlv('60', 'Sao Paulo') +
+    tlv('62', tlv('05', PIX_REFS[type === 'setup' ? 'setup' : 'monthly'])) +
+    '6304';
+  return body + pixCrc16(body);
+}
 async function sendPaymentEmail(p) {
-  const pixCopyPaste = p.type === 'setup' ? PIX_SETUP_COPY : PIX_MONTHLY_COPY;
+  const pixCopyPaste = pixPayload(p.amount, p.type);
   const typeLabel    = p.type === 'setup' ? 'Implantação' : 'Mensalidade';
   const amountFmt    = `R$ ${Number(p.amount).toFixed(2).replace('.', ',')}`;
   const businessName = p.business_name || p.tenant_name;
@@ -8085,9 +8188,9 @@ async function sendPaymentEmail(p) {
 
   const baseUrl   = (process.env.MASTER_BASE_URL || '').replace(/\/$/, '');
   const qrPath    = p.type === 'setup' ? '/pix-qr/setup' : '/pix-qr/monthly';
-  const qrBlock   = baseUrl
+  const qrBlock   = (baseUrl && QRCode)
     ? `<div style="text-align:center;margin:24px 0">
-         <img src="${baseUrl}${qrPath}" alt="QR Code Pix" width="220" height="220" style="width:220px;height:220px;border-radius:12px;border:1px solid #E8D5DE;display:block;margin:0 auto">
+         <img src="${baseUrl}${qrPath}?v=${Number(p.amount).toFixed(2)}" alt="QR Code Pix" width="220" height="220" style="width:220px;height:220px;border-radius:12px;border:1px solid #E8D5DE;display:block;margin:0 auto">
        </div>`
     : '';
 
