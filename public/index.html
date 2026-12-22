@@ -4743,13 +4743,15 @@ async function initCharges() {
       var k = chgEsc(g.key);
       var itemsHtml = g.items.map(function(i) {
         return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--text);padding:3px 0">' +
-          '<span><b>' + chgDM(i.date) + '</b> · ' + chgEsc(i.proc_name) + (i.partial ? ' <span style="color:var(--text-light)">(restante)</span>' : '') + '</span>' +
+          '<span><b>' + chgDM(i.date) + '</b> · ' + (g.multi ? '<b>' + chgEsc(i.name) + '</b> · ' : '') + chgEsc(i.proc_name) + (i.partial ? ' <span style="color:var(--text-light)">(restante)</span>' : '') + '</span>' +
           '<span style="font-weight:700;white-space:nowrap">' + fmtCurr(i.owed) + '</span></div>';
       }).join('');
       html += '<div style="background:#fff;border-radius:var(--r-md);border:1px solid var(--border-light);overflow:hidden">' +
         '<div style="padding:12px 14px 8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">' +
-          '<div><div style="font-size:14px;font-weight:800;color:var(--dark)">' + chgEsc(g.fullName) + '</div>' +
-          '<div style="font-size:12px;color:var(--text-light)">' + (g.hasPhone ? chgEsc(String(g.phone).charAt(0) === '+' ? fmtPhone(g.phone) : g.phoneDisplay) : '📵 Sem telefone cadastrado') + '</div></div>' +
+          '<div>' + (g.multi
+            ? '<div style="font-size:14px;font-weight:800;color:var(--dark)">' + chgEsc(String(g.phone).charAt(0) === '+' ? fmtPhone(g.phone) : g.phoneDisplay) + '</div>'
+            : '<div style="font-size:14px;font-weight:800;color:var(--dark)">' + chgEsc(g.fullName) + '</div>' +
+              '<div style="font-size:12px;color:var(--text-light)">' + (g.hasPhone ? chgEsc(String(g.phone).charAt(0) === '+' ? fmtPhone(g.phone) : g.phoneDisplay) : '📵 Sem telefone cadastrado') + '</div>') + '</div>' +
           '<div style="font-size:11px;font-weight:700;color:' + sColor + ';text-align:right;flex-shrink:0;max-width:52%">' + sTxt + '</div>' +
         '</div>' +
         '<div style="padding:4px 14px 10px">' + itemsHtml +
@@ -4795,12 +4797,12 @@ function chgOpenConfirm(key) {
   var rows = g.items.map(function(i) {
     return '<label style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border-light);font-size:13px;cursor:pointer">' +
       '<input type="checkbox" class="chg-ck" value="' + chgEsc(i.id) + '" data-v="' + i.owed + '" checked onchange="chgSumUpdate()" style="width:20px;height:20px;flex-shrink:0">' +
-      '<span style="flex:1"><b>' + chgDM(i.date) + '</b> · ' + chgEsc(i.proc_name) + (i.partial ? ' <span style="color:var(--text-light)">(restante)</span>' : '') + '</span>' +
+      '<span style="flex:1"><b>' + chgDM(i.date) + '</b> · ' + (g.multi ? '<b>' + chgEsc(i.name) + '</b> · ' : '') + chgEsc(i.proc_name) + (i.partial ? ' <span style="color:var(--text-light)">(restante)</span>' : '') + '</span>' +
       '<span style="font-weight:700;white-space:nowrap">' + fmtCurr(i.owed) + '</span></label>';
   }).join('');
   document.getElementById('modal-card').innerHTML =
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div class="modal-ttl">Confirmar recebimento</div><button class="modal-close" onclick="closeModal()">✕</button></div>' +
-    '<div style="font-size:12px;color:var(--text-light);margin-bottom:8px">' + chgEsc(g.fullName) + ' · desmarque o que ainda não foi pago.</div>' +
+    '<div style="font-size:12px;color:var(--text-light);margin-bottom:8px">' + chgEsc(g.multi ? (String(g.phone).charAt(0) === '+' ? fmtPhone(g.phone) : g.phoneDisplay) : g.fullName) + ' · desmarque o que ainda não foi pago.</div>' +
     '<div>' + rows + '</div>' +
     '<div style="display:flex;justify-content:space-between;font-size:15px;font-weight:800;padding:12px 0"><span>Total recebido</span><span id="chg-ck-sum"></span></div>' +
     '<button id="chg-ok" class="btn btn-primary" data-key="' + chgEsc(key) + '" onclick="chgConfirm(this.getAttribute(\'data-key\'))">✅ Confirmar</button>';

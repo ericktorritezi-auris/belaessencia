@@ -92,7 +92,8 @@ describe('funções puras', () => {
       { id: 'e', name: 'Grátis', phone: '11988887777', proc_name: 'X', date: '2026-12-01', st: '08:00', price: 0 },
     ]);
     expect(g.map(x => [x.key, x.total])).toEqual([['sem-c', 10], ['11912345678', 220]]);
-    expect(g[1].name).toBe('Amanda');
+    expect(g[1].name).toBe('');   // nomes diferentes no mesmo telefone: sem nome no topo
+    expect(g[1].multi).toBe(true);
     expect(g[1].items.map(i => i.owed)).toEqual([150, 70]);
     expect(g[0].hasPhone).toBe(false);
   });
@@ -102,7 +103,7 @@ describe('funções puras', () => {
       { id: 'b', name: 'Amanda', phone: '11912345678', proc_name: 'Extensão de Cílios', date: '2026-12-15', st: '09:00', price: 150, is_partial: true, partial_amount: 80 },
     ])[0];
     const m = L.buildMessage({ group: grp, bizName: 'Terapia Evolutiva', pix: { type: 'phone', key: '11912345678', holder: 'Maria Souza' }, url: 'https://x/p/abc' });
-    expect(m.startsWith('Olá, Amanda! 😊\n\nAqui é a Bella, assistente virtual da *Terapia Evolutiva*.')).toBe(true);
+    expect(m.startsWith('Olá! 😊\n\nAqui é a Bella, assistente virtual da *Terapia Evolutiva*.')).toBe(true);
     expect(m).toContain('📅 *12/12* · Ana Maria · Extensão de Cílios · *R$ 150,00*');
     expect(m).toContain('📅 *15/12* · Amanda · Extensão de Cílios · *R$ 70,00* (restante)');
     expect(m).toContain('💰 *Total a pagar: R$ 220,00*');
@@ -282,5 +283,27 @@ describe('interface e manual', () => {
     expect(M).toContain('Cobranças');
     expect(M).toContain('Informações de pagamento');
     expect(M).toContain('WhatsApp de clientes de outros países');
+  });
+});
+
+describe('Cobranças: vários nomes no mesmo telefone', () => {
+  const lib = require('../../lib/charges');
+  const row = (id, name, date, phone = '(43) 99999-0000') => ({ id, name, phone, proc_name: 'Gel', date, st: '10:00', price: 100 });
+  test('uma pessoa só: nome em cima, como antes (acento/maiúscula não separam)', () => {
+    const [g] = lib.groupCharges([row(1, 'Débora Paris', '2026-07-01'), row(2, 'debora  paris', '2026-07-05')]);
+    expect(g.multi).toBe(false);
+    expect(g.name).toBe('Debora');
+    expect(g.fullName).toBe('debora  paris');
+  });
+  test('vários nomes: sem nome no topo, mensagem neutra e nome em cada sessão', () => {
+    const [g] = lib.groupCharges([row(1, 'Débora Paris', '2026-07-01'), row(2, 'Ana Lima', '2026-07-05'), row(3, 'Marina', '2026-07-09')]);
+    expect(g.multi).toBe(true);
+    expect(g.name).toBe('');
+    expect(g.fullName).toBe('');
+    expect(g.total).toBe(300);
+    const msg = lib.buildMessage({ group: g, bizName: 'Studio', pix: { type: 'email', key: 'a@b.com' }, url: 'http://x/p/abc' });
+    expect(msg.startsWith('Olá! 😊')).toBe(true);
+    expect(msg).toMatch(/Ana Lima · Gel/);
+    expect(msg).toMatch(/Marina · Gel/);
   });
 });

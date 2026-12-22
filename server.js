@@ -3372,7 +3372,7 @@ app.get('/api/charges', requireAdmin, async (req, res) => {
       const c = byKey.get(g.key);
       return {
         key: g.key, hasPhone: g.hasPhone, phone: g.phone, phoneDisplay: chargesLib.formatPhone(g.phone),
-        name: g.name, fullName: g.fullName, total: g.total, items: g.items,
+        name: g.name, fullName: g.fullName, multi: !!g.multi, total: g.total, items: g.items,
         status: c ? c.status : 'none', sent_count: c ? c.sent_count : 0,
         last_sent_at: c ? c.last_sent_at : null, informed_at: c ? c.informed_at : null,
       };
@@ -3539,7 +3539,7 @@ app.post('/p/:token/informar', async (req, res) => {
     try {
       const subs = await getSubsByRole('admin', found.tenantId);
       await sendPush(subs, '💬 Cliente informou pagamento',
-        `${group.fullName} informou que pagou · ${chargesLib.fmtBRL(group.total)}. Confira e confirme em Cobranças.`,
+        `${group.fullName || chargesLib.formatPhone(group.phone) || 'Cliente'} informou que pagou · ${chargesLib.fmtBRL(group.total)}. Confira e confirme em Cobranças.`,
         { url: '/#admin', type: 'charge_informed' });
     } catch (pe) {}
     res.send(pageFeedback('✅', 'Obrigada pelo aviso!', 'Recebi a sua informação. Assim que o pagamento for conferido, ele será baixado. 💛'));
