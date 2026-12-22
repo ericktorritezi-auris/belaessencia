@@ -3282,6 +3282,270 @@ function pageFeedback(icon, title, msg) {
   <body><div class="card"><div class="icon">${icon}</div><div class="title">${title}</div><div class="msg">${msg}</div></div></body></html>`;
 }
 
+// ══════════════════════════════════════════════════════════════════════════════
+// [Cobranças] Menu Financeiro → Cobranças: cobra sessões "realizado" não pagas (ou com restante),
+// uma mensagem por telefone, com Pix e botão "Já paguei" (a cliente só AVISA; quem baixa é a profissional).
+// Funções puras (telefone, Pix, agrupamento, mensagem) em lib/charges.js.
+// ══════════════════════════════════════════════════════════════════════════════
+const chargesLib = require('./lib/charges');
+const _chargeEnsured = new Set();
+
+async function ensureChargeTables(req) {
+  const k = req.schemaName || 'public';
+  if (k !== 'tenant_001' && _chargeEnsured.has(k)) return;
+  await req.db(`CREATE TABLE IF NOT EXISTS payment_charges (
+    id SERIAL PRIMARY KEY, phone_key VARCHAR(20) NOT NULL UNIQUE, token VARCHAR(64) NOT NULL UNIQUE,
+    status VARCHAR(20) NOT NULL DEFAULT 'none', sent_count INTEGER NOT NULL DEFAULT 0,
+    last_sent_at TIMESTAMPTZ, informed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  await req.db(`CREATE TABLE IF NOT EXISTS payment_settings (
+    id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1), pix_type VARCHAR(10), pix_key VARCHAR(120),
+    pix_holder VARCHAR(100), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  _chargeEnsured.add(k);
+}
+
+// Sessões realizadas ainda não quitadas (o restante de um parcial é calculado em lib/charges.js)
+const chargePendingSql = (prefix) =>
+  `SELECT id, name, phone, proc_name, date::text AS date, st::text AS st, price::float8 AS price,
+          is_partial, partial_amount::float8 AS partial_amount
+   FROM ${prefix}appointments
+   WHERE status='realizado' AND paid IS NOT TRUE AND COALESCE(price,0) > 0`;
+
+function chargeEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function chargeGetPix(q) {
+  const { rows } = await q(`SELECT pix_type, pix_key, pix_holder FROM payment_settings WHERE id=1`);
+  const r = rows[0];
+  if (!r || !r.pix_type || !r.pix_key) return { configured: false, type: '', key: '', holder: '' };
+  return { configured: true, type: r.pix_type, key: r.pix_key, holder: r.pix_holder || '' };
+}
+
+// ── Informações de pagamento (Meu Perfil) ────────────────────────────────────
+app.get('/api/admin/payment-info', requireAdmin, async (req, res) => {
+  try {
+    await ensureChargeTables(req);
+    const p = await chargeGetPix(req.db);
+    res.json({ pix_type: p.type, pix_key: p.key, pix_holder: p.holder, pix_display: p.configured ? chargesLib.formatPixKey(p.type, p.key) : '' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.put('/api/admin/payment-info', requireAdmin, async (req, res) => {
+  try {
+    await ensureChargeTables(req);
+    const body = req.body || {};
+    const holder = String(body.pix_holder || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 100);
+    // tipo e chave em branco = limpar as informações
+    if (!String(body.pix_key || '').trim() && !String(body.pix_type || '').trim()) {
+      await req.db(`DELETE FROM payment_settings WHERE id=1`);
+      return res.json({ ok: true, pix_type: '', pix_key: '', pix_holder: '', pix_display: '' });
+    }
+    const v = chargesLib.validatePix(body.pix_type, body.pix_key);
+    if (!v.ok) return res.status(400).json({ error: v.error });
+    const type = String(body.pix_type).toLowerCase();
+    await req.db(
+      `INSERT INTO payment_settings (id, pix_type, pix_key, pix_holder, updated_at) VALUES (1,$1,$2,$3,NOW())
+       ON CONFLICT (id) DO UPDATE SET pix_type=$1, pix_key=$2, pix_holder=$3, updated_at=NOW()`,
+      [type, v.value, holder || null]
+    );
+    res.json({ ok: true, pix_type: type, pix_key: v.value, pix_holder: holder, pix_display: chargesLib.formatPixKey(type, v.value) });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ── Lista de cobranças (grupos por telefone) ─────────────────────────────────
+async function chargeLoadGroups(req) {
+  const { rows } = await req.db(chargePendingSql(''));
+  return chargesLib.groupCharges(rows);
+}
+
+app.get('/api/charges', requireAdmin, async (req, res) => {
+  try {
+    await ensureChargeTables(req);
+    const groups = await chargeLoadGroups(req);
+    const keys = groups.filter(g => g.hasPhone).map(g => g.key);
+    // limpa registros de quem não tem mais pendência (evita "cobrada" fantasma numa dívida futura)
+    await req.db(`DELETE FROM payment_charges WHERE NOT (phone_key = ANY($1::text[]))`, [keys]);
+    const { rows: cr } = await req.db(`SELECT phone_key, status, sent_count, last_sent_at, informed_at FROM payment_charges`);
+    const byKey = new Map(cr.map(r => [r.phone_key, r]));
+    const out = groups.map(g => {
+      const c = byKey.get(g.key);
+      return {
+        key: g.key, hasPhone: g.hasPhone, phone: g.phone, phoneDisplay: chargesLib.formatPhone(g.phone),
+        name: g.name, fullName: g.fullName, total: g.total, items: g.items,
+        status: c ? c.status : 'none', sent_count: c ? c.sent_count : 0,
+        last_sent_at: c ? c.last_sent_at : null, informed_at: c ? c.informed_at : null,
+      };
+    });
+    const pix = await chargeGetPix(req.db);
+    res.json({
+      groups: out,
+      total: Math.round(out.reduce((s, g) => s + g.total, 0) * 100) / 100,
+      clients: out.length,
+      pix: { configured: pix.configured },
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/charges/send', requireAdmin, async (req, res) => {
+  try {
+    await ensureChargeTables(req);
+    const key = String((req.body || {}).key || '');
+    const group = (await chargeLoadGroups(req)).find(g => g.key === key);
+    if (!group) return res.status(404).json({ error: 'Esta cliente não tem mais pendências.' });
+    if (!group.hasPhone) return res.status(400).json({ error: 'Sem telefone cadastrado para enviar.' });
+    const pix = await chargeGetPix(req.db);
+    if (!pix.configured) return res.status(400).json({ code: 'NO_PIX', error: 'Cadastre sua chave Pix em Meu Perfil antes de cobrar.' });
+    const newToken = require('crypto').randomBytes(12).toString('hex');
+    const { rows } = await req.db(
+      `INSERT INTO payment_charges (phone_key, token, status, sent_count, last_sent_at)
+       VALUES ($1,$2,'sent',1,NOW())
+       ON CONFLICT (phone_key) DO UPDATE SET status='sent', sent_count=payment_charges.sent_count+1,
+         last_sent_at=NOW(), informed_at=NULL, updated_at=NOW()
+       RETURNING token, sent_count`,
+      [group.key, newToken]
+    );
+    const url = `${req.protocol}://${req.get('host')}/p/${rows[0].token}`;
+    const message = chargesLib.buildMessage({ group, bizName: req.tenant && req.tenant.business_name, pix, url });
+    res.json({
+      message, url, sent_count: rows[0].sent_count,
+      wa_url: `https://wa.me/${chargesLib.waDigits(group.key)}?text=${encodeURIComponent(message)}`,
+    });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// A profissional confirma o recebimento das sessões marcadas (as demais continuam pendentes)
+app.post('/api/charges/confirm', requireAdmin, async (req, res) => {
+  try {
+    await ensureChargeTables(req);
+    const key = String((req.body || {}).key || '');
+    const ids = Array.isArray((req.body || {}).appointment_ids) ? req.body.appointment_ids.map(String).slice(0, 200) : [];
+    if (!ids.length) return res.status(400).json({ error: 'Marque ao menos uma sessão.' });
+    const group = (await chargeLoadGroups(req)).find(g => g.key === key);
+    if (!group) return res.status(404).json({ error: 'Esta cliente não tem mais pendências.' });
+    const valid = ids.filter(id => group.items.some(i => String(i.id) === id));
+    if (!valid.length) return res.status(400).json({ error: 'Sessões inválidas para esta cobrança.' });
+    await req.db(
+      `UPDATE appointments SET is_partial=FALSE, partial_amount=NULL, paid=TRUE, paid_at=NOW()
+       WHERE id = ANY($1::text[]) AND status='realizado' AND paid IS NOT TRUE`, [valid]
+    );
+    const after = (await chargeLoadGroups(req)).find(g => g.key === key);
+    if (group.hasPhone) {
+      if (!after) await req.db(`DELETE FROM payment_charges WHERE phone_key=$1`, [key]);
+      else await req.db(`UPDATE payment_charges SET status='sent', informed_at=NULL, updated_at=NOW() WHERE phone_key=$1`, [key]);
+    }
+    res.json({ ok: true, paid: valid.length, remaining: after ? after.items.length : 0 });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// "Não recebi": volta para aguardando
+app.post('/api/charges/not-received', requireAdmin, async (req, res) => {
+  try {
+    await ensureChargeTables(req);
+    const key = String((req.body || {}).key || '');
+    await req.db(`UPDATE payment_charges SET status='sent', informed_at=NULL, updated_at=NOW() WHERE phone_key=$1 AND status='informed'`, [key]);
+    res.json({ ok: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// ── Página pública da cliente: /p/:token (GET só mostra; só o POST registra) ─
+async function chargeFindByToken(token) {
+  if (!/^[a-f0-9]{16,64}$/.test(token || '')) return null;
+  const { rows: tns } = await pool.query(
+    "SELECT id, schema_name FROM tenants WHERE active=TRUE AND schema_name IS NOT NULL"
+  ).catch(() => ({ rows: [] }));
+  for (const tn of tns) {
+    try {
+      const { rows } = await pool.query(
+        `SELECT phone_key, status FROM "${tn.schema_name}".payment_charges WHERE token=$1 LIMIT 1`, [token]
+      );
+      if (rows.length) return { schema: tn.schema_name, tenantId: tn.id, row: rows[0] };
+    } catch {}
+  }
+  return null;
+}
+
+async function chargeLoadPublic(found) {
+  const q = (sql, params) => pool.query(sql.replace(/\b(FROM|INTO|UPDATE) (payment_settings)\b/g, `$1 "${found.schema}".$2`), params);
+  const { rows } = await pool.query(chargePendingSql(`"${found.schema}".`));
+  const group = chargesLib.groupCharges(rows).find(g => g.key === found.row.phone_key) || null;
+  const pix = await chargeGetPix(q);
+  let biz = '';
+  try {
+    const r = await pool.query(
+      `SELECT tc.business_name FROM tenants t LEFT JOIN tenant_configs tc ON tc.tenant_id=t.id WHERE t.id=$1`, [found.tenantId]
+    );
+    biz = (r.rows[0] && r.rows[0].business_name) || '';
+  } catch {}
+  return { group, pix, biz };
+}
+
+function chargePage({ token, group, pix, biz, informed }) {
+  const items = group.items.map(i =>
+    `<div class="it"><div class="d">${chargeEsc(chargesLib.fmtDM(i.date))}</div><div class="p">${chargeEsc(i.proc_name)}${i.partial ? '<span class="rs"> · restante</span>' : ''}</div><div class="v">${chargeEsc(chargesLib.fmtBRL(i.owed))}</div></div>`
+  ).join('');
+  const pixBlock = pix.configured ? `<div class="pix"><div class="lb">Chave Pix (${chargeEsc(chargesLib.PIX_LABEL[pix.type] || 'Pix')})</div>
+    <div class="key" id="pk">${chargeEsc(chargesLib.formatPixKey(pix.type, pix.key))}</div>
+    ${pix.holder ? `<div class="ti">Titular: ${chargeEsc(pix.holder)}</div>` : ''}
+    <button type="button" class="cp" id="cp" data-raw="${chargeEsc(pix.key)}">Copiar chave</button></div>` : '';
+  const action = informed
+    ? `<div class="ok">✅ Recebemos o seu aviso. Assim que o pagamento for conferido, ele será baixado. Obrigada! 💛</div>`
+    : `<form method="POST" action="/p/${chargeEsc(token)}/informar" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Enviando...'"><button class="go" type="submit">Já paguei</button></form>
+       <div class="note">Caso você já tenha pago, clique em <b>Já paguei</b> para me avisar.</div>`;
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Sessões em aberto</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Segoe UI',system-ui,sans-serif;background:#FAF7F2;min-height:100vh;padding:20px 16px;color:#1A1214}
+.card{background:#fff;border-radius:20px;padding:28px 22px;max-width:420px;margin:0 auto;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+.hi{font-size:20px;font-weight:700;margin-bottom:4px}.sub{font-size:13px;color:#8A6B76;margin-bottom:18px;line-height:1.5}
+.it{display:flex;gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid #F0E8EC;font-size:14px}.it .d{font-weight:700;min-width:44px}.it .p{flex:1;color:#1A1214}.it .rs{color:#8A6B76;font-size:12px}.it .v{font-weight:700;white-space:nowrap}
+.tot{display:flex;justify-content:space-between;font-size:17px;font-weight:800;padding:14px 0 6px}
+.pix{background:#FAF7F2;border-radius:14px;padding:14px;margin:14px 0;text-align:center}.pix .lb{font-size:12px;color:#8A6B76}.pix .key{font-size:17px;font-weight:700;margin:6px 0;word-break:break-all}.pix .ti{font-size:13px;color:#8A6B76;margin-bottom:8px}
+.cp{border:1px solid #D9C9D0;background:#fff;color:#1A1214;border-radius:10px;padding:8px 14px;font-size:13px;cursor:pointer}
+.go{width:100%;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:700;background:#2D7D52;color:#fff;cursor:pointer;margin-top:6px}.go:disabled{opacity:.6}
+.note{font-size:12px;color:#8A6B76;text-align:center;margin-top:10px;line-height:1.5}.ok{background:#EAF5EE;color:#2D7D52;border-radius:12px;padding:14px;font-size:14px;line-height:1.5;text-align:center}
+.bz{text-align:center;font-size:12px;color:#8A6B76;margin-top:14px}</style></head>
+<body><div class="card"><div class="hi">Olá${group.name ? ', ' + chargeEsc(group.name) : ''}! 😊</div>
+<div class="sub">Estas são as sessões que ainda estão em aberto${biz ? ' na ' + chargeEsc(biz) : ''}.</div>
+${items}<div class="tot"><span>Total a pagar</span><span>${chargeEsc(chargesLib.fmtBRL(group.total))}</span></div>
+${pixBlock}${action}${biz ? `<div class="bz">${chargeEsc(biz)}</div>` : ''}</div>
+<script>(function(){var b=document.getElementById('cp');if(!b)return;b.addEventListener('click',function(){var t=b.getAttribute('data-raw');function ok(){b.textContent='Chave copiada ✓'}
+try{navigator.clipboard.writeText(t).then(ok,function(){var r=document.createRange();r.selectNodeContents(document.getElementById('pk'));var s=window.getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selecionada — copie'})}catch(e){var r=document.createRange();r.selectNodeContents(document.getElementById('pk'));var s=window.getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selecionada — copie'}})})();</script></body></html>`;
+}
+
+app.get('/p/:token', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const found = await chargeFindByToken(req.params.token);
+    if (!found) return res.status(404).send(pageFeedback('💛', 'Link encerrado', 'Este link não está mais ativo. Se você já pagou, muito obrigada!'));
+    const { group, pix, biz } = await chargeLoadPublic(found);
+    if (!group) return res.send(pageFeedback('✅', 'Tudo certo!', 'Não há sessões em aberto no momento. Obrigada! 💛'));
+    res.send(chargePage({ token: req.params.token, group, pix, biz, informed: found.row.status === 'informed' }));
+  } catch (err) { res.status(500).send(pageFeedback('❌', 'Erro', 'Não foi possível abrir esta página agora. Tente novamente em instantes.')); }
+});
+
+app.post('/p/:token/informar', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const found = await chargeFindByToken(req.params.token);
+    if (!found) return res.status(404).send(pageFeedback('💛', 'Link encerrado', 'Este link não está mais ativo. Se você já pagou, muito obrigada!'));
+    const { group } = await chargeLoadPublic(found);
+    if (!group) return res.send(pageFeedback('✅', 'Tudo certo!', 'Não há sessões em aberto no momento. Obrigada! 💛'));
+    const { rows } = await pool.query(
+      `UPDATE "${found.schema}".payment_charges SET status='informed', informed_at=NOW(), updated_at=NOW()
+       WHERE token=$1 AND status='sent' RETURNING phone_key`, [req.params.token]
+    );
+    if (!rows.length) {
+      return res.send(pageFeedback('✅', 'Aviso já recebido', 'Você já nos avisou. Assim que o pagamento for conferido, ele será baixado. Obrigada! 💛'));
+    }
+    try {
+      const subs = await getSubsByRole('admin', found.tenantId);
+      await sendPush(subs, '💬 Cliente informou pagamento',
+        `${group.fullName} informou que pagou · ${chargesLib.fmtBRL(group.total)}. Confira e confirme em Cobranças.`,
+        { url: '/#admin', type: 'charge_informed' });
+    } catch (pe) {}
+    res.send(pageFeedback('✅', 'Obrigada pelo aviso!', 'Recebi a sua informação. Assim que o pagamento for conferido, ele será baixado. 💛'));
+  } catch (err) { res.status(500).send(pageFeedback('❌', 'Erro', 'Não foi possível registrar agora. Tente novamente em instantes.')); }
+});
+
 // ── Histórico de Atividades ───────────────────────────────────────────────────
 app.get('/api/historico/clientes', requireAdmin, async (req, res) => {
   const { page = 1, limit = 20, q } = req.query;

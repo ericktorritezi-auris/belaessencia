@@ -27,6 +27,7 @@ h1,h2,h3,h4{font-family:'Cormorant Garamond',serif}
 .hidden{display:none!important}
 
 /* ── PWA INSTALL PROMPT ── */
+.pc-wrap{display:flex;gap:8px;align-items:stretch;width:100%}.pc-cc{position:relative;flex:0 0 auto}.pc-lbl{display:flex;align-items:center;height:100%;min-height:46px;padding:0 10px;background:var(--cream);border:1.5px solid var(--border);border-radius:var(--r-sm);font-size:14px;white-space:nowrap;color:var(--dark)}.pc-sel{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
 .pwa-banner{position:fixed;bottom:0;left:0;right:0;z-index:9999;background:white;border-top:1px solid var(--border);padding:16px 20px;display:flex;align-items:center;gap:14px;box-shadow:0 -4px 24px rgba(155,77,106,.15);animation:slideUpBanner .4s ease;transform-origin:bottom}
 @keyframes slideUpBanner{from{transform:translateY(100%);opacity:0}to{transform:translateY(0);opacity:1}}
 .pwa-icon{width:52px;height:52px;border-radius:12px;overflow:hidden;flex-shrink:0;box-shadow:var(--sh-sm)}
@@ -942,6 +943,7 @@ tr.drag-over{border-top:2.5px solid var(--rose)!important}
           <div class="nav-item" id="nav-revenue" onclick="showSec('revenue')"><span class="nav-icon">💰</span> Receita</div>
           <div class="nav-item" id="nav-cockpit" onclick="showSec('cockpit')"><span class="nav-icon">🎯</span> Cockpit</div>
           <div class="nav-item" id="nav-receivables" onclick="showSec('receivables')"><span class="nav-icon">📋</span> Contas a Receber</div>
+          <div class="nav-item" id="nav-charges" onclick="showSec('charges')"><span class="nav-icon">💬</span> Cobranças</div>
           <div class="nav-item" id="nav-expenses" onclick="showSec('expenses')"><span class="nav-icon">💸</span> Contas a Pagar</div>
           <div class="nav-item" id="nav-summary-fin" onclick="showSec('summary-fin')"><span class="nav-icon">📊</span> Resumo Financeiro</div>
           <div class="nav-item" id="nav-annual" onclick="showSec('annual')"><span class="nav-icon">📘</span> Fechamento Anual</div>
@@ -1277,6 +1279,21 @@ tr.drag-over{border-top:2.5px solid var(--rose)!important}
               <button class="btn btn-secondary" onclick="initLembretes()" style="width:auto;padding:8px 14px;font-size:12px">↻ Atualizar</button>
             </div>
             <div id="lem-list" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px">
+              <div style="text-align:center;padding:32px;color:var(--text-light);font-size:13px">Carregando...</div>
+            </div>
+          </div>
+
+          <!-- SEC: COBRANÇAS -->
+          <div id="sec-charges" class="hidden">
+            <div class="tbl-head">
+              <div>
+                <div class="tbl-ttl">💬 Cobranças</div>
+                <div class="tbl-sub">Sessões realizadas que ainda não foram pagas</div>
+              </div>
+              <button class="btn btn-secondary" onclick="initCharges()" style="width:auto;padding:8px 14px;font-size:12px">↻ Atualizar</button>
+            </div>
+            <div id="chg-sum" style="padding:0 16px"></div>
+            <div id="chg-list" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px">
               <div style="text-align:center;padding:32px;color:var(--text-light);font-size:13px">Carregando...</div>
             </div>
           </div>
@@ -1965,6 +1982,28 @@ tr.drag-over{border-top:2.5px solid var(--rose)!important}
                 <a href="/manual-profissional.html" target="_blank" class="btn btn-secondary" style="width:auto;padding:10px 20px;margin-left:8px;text-decoration:none;display:inline-flex;align-items:center;gap:5px">📖 Manual da profissional</a>
               </div>
             </div>
+            <!-- Card: Informações de pagamento (Cobranças) -->
+            <div class="tbl-wrap" style="margin-bottom:14px">
+              <div style="padding:20px">
+                <div class="tbl-ttl" style="margin-bottom:6px">💰 Informações de pagamento</div>
+                <p style="font-size:12px;color:var(--text-light);margin-bottom:16px;line-height:1.7">
+                  Chave Pix que aparece nas mensagens de cobrança. Ao alterar aqui, vale para todas as próximas cobranças.
+                </p>
+                <div class="fg"><label>Tipo da chave Pix</label>
+                  <select id="pay-type" onchange="payTypeChanged()" style="width:100%;background:var(--cream);border:1.5px solid var(--border);border-radius:var(--r-sm);padding:13px 15px;font-family:inherit;font-size:14px">
+                    <option value="">Selecione...</option>
+                    <option value="cpf">CPF</option>
+                    <option value="cnpj">CNPJ</option>
+                    <option value="phone">Telefone</option>
+                    <option value="email">E-mail</option>
+                    <option value="random">Chave aleatória</option>
+                  </select>
+                </div>
+                <div class="fg"><label>Chave Pix</label><input type="text" id="pay-key" placeholder="Selecione o tipo primeiro" oninput="payKeyInput()" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+                <div class="fg"><label>Nome do titular (opcional)</label><input type="text" id="pay-holder" maxlength="100" placeholder="Como aparece no banco" autocomplete="off"></div>
+                <button class="btn btn-primary" onclick="savePaymentInfo()" style="width:auto;padding:10px 24px">Salvar informações de pagamento</button>
+              </div>
+            </div>
             <!-- Card: Acesso Biométrico -->
             <div id="card-biometric-profile" class="tbl-wrap" style="margin-bottom:14px;display:none">
               <div style="padding:20px">
@@ -2611,8 +2650,136 @@ function fmtDateLong(s){const[y,m,d]=s.slice(0,10).split('-').map(Number);const 
 function fmtDur(m){if(m<60)return `${m} min`;const h=Math.floor(m/60),r=m%60;return r===0?`${h}h`:`${h}h${r}`}
 function fmtPrice(p){if(p.pt==='none')return '—';if(p.pt==='eval')return 'Sob avaliação';if(p.price)return `R$ ${Number(p.price).toLocaleString('pt-BR')}`;return '—'}
 function fmtCurr(v){return `R$ ${(Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}`}
-function fmtPhone(ph){const d=ph.replace(/\D/g,'');if(d.length===11)return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;if(d.length===10)return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;return ph}
-function phoneToWA(ph){const d=ph.replace(/\D/g,'');return `https://wa.me/${d.startsWith('55')?d:'55'+d}`}
+/* ══ [Telefone com país] ══════════════════════════════════════════════════════
+   Regra de compatibilidade: números do BRASIL continuam exatamente como sempre (sem DDI, ex.: "(43) 99999-9999").
+   Só números de OUTROS países são gravados com "+" e o DDI (ex.: "+351912345678").
+   O que já está cadastrado nunca é reescrito. */
+/*PCORE-START*/
+var PCORE = (function () {
+  var RAW = 'BR|Brasil|55;AF|Afeganistão|93;ZA|África do Sul|27;AL|Albânia|355;DE|Alemanha|49;AD|Andorra|376;AO|Angola|244;SA|Arábia Saudita|966;DZ|Argélia|213;AR|Argentina|54;AM|Armênia|374;AW|Aruba|297;AU|Austrália|61;AT|Áustria|43;AZ|Azerbaijão|994;BS|Bahamas|1;BH|Bahrein|973;BD|Bangladesh|880;BB|Barbados|1;BE|Bélgica|32;BZ|Belize|501;BJ|Benin|229;BY|Bielorrússia|375;BO|Bolívia|591;BA|Bósnia e Herzegovina|387;BW|Botsuana|267;BN|Brunei|673;BG|Bulgária|359;BF|Burkina Faso|226;BI|Burundi|257;BT|Butão|975;CV|Cabo Verde|238;CM|Camarões|237;KH|Camboja|855;CA|Canadá|1;QA|Catar|974;KZ|Cazaquistão|7;TD|Chade|235;CL|Chile|56;CN|China|86;CY|Chipre|357;CO|Colômbia|57;KM|Comores|269;CG|Congo|242;CD|Congo (Rep. Dem.)|243;KR|Coreia do Sul|82;KP|Coreia do Norte|850;CI|Costa do Marfim|225;CR|Costa Rica|506;HR|Croácia|385;CU|Cuba|53;CW|Curaçao|599;DK|Dinamarca|45;DJ|Djibuti|253;EG|Egito|20;SV|El Salvador|503;AE|Emirados Árabes Unidos|971;EC|Equador|593;ER|Eritreia|291;SK|Eslováquia|421;SI|Eslovênia|386;ES|Espanha|34;US|Estados Unidos|1;EE|Estônia|372;SZ|Essuatíni|268;ET|Etiópia|251;FJ|Fiji|679;PH|Filipinas|63;FI|Finlândia|358;FR|França|33;GA|Gabão|241;GM|Gâmbia|220;GH|Gana|233;GE|Geórgia|995;GI|Gibraltar|350;GR|Grécia|30;GL|Groenlândia|299;GP|Guadalupe|590;GU|Guam|1;GT|Guatemala|502;GF|Guiana Francesa|594;GY|Guiana|592;GN|Guiné|224;GW|Guiné-Bissau|245;GQ|Guiné Equatorial|240;HT|Haiti|509;NL|Holanda (Países Baixos)|31;HN|Honduras|504;HK|Hong Kong|852;HU|Hungria|36;YE|Iêmen|967;KY|Ilhas Cayman|1;FO|Ilhas Faroé|298;IN|Índia|91;ID|Indonésia|62;IR|Irã|98;IQ|Iraque|964;IE|Irlanda|353;IS|Islândia|354;IL|Israel|972;IT|Itália|39;JM|Jamaica|1;JP|Japão|81;JO|Jordânia|962;XK|Kosovo|383;KW|Kuwait|965;LA|Laos|856;LS|Lesoto|266;LV|Letônia|371;LB|Líbano|961;LR|Libéria|231;LY|Líbia|218;LI|Liechtenstein|423;LT|Lituânia|370;LU|Luxemburgo|352;MO|Macau|853;MK|Macedônia do Norte|389;MG|Madagascar|261;MY|Malásia|60;MW|Malaui|265;MV|Maldivas|960;ML|Mali|223;MT|Malta|356;MA|Marrocos|212;MQ|Martinica|596;MU|Maurício|230;MR|Mauritânia|222;MX|México|52;MM|Mianmar|95;FM|Micronésia|691;MZ|Moçambique|258;MD|Moldávia|373;MC|Mônaco|377;MN|Mongólia|976;ME|Montenegro|382;NA|Namíbia|264;NP|Nepal|977;NI|Nicarágua|505;NE|Níger|227;NG|Nigéria|234;NO|Noruega|47;NC|Nova Caledônia|687;NZ|Nova Zelândia|64;OM|Omã|968;PW|Palau|680;PS|Palestina|970;PA|Panamá|507;PG|Papua-Nova Guiné|675;PK|Paquistão|92;PY|Paraguai|595;PE|Peru|51;PF|Polinésia Francesa|689;PL|Polônia|48;PR|Porto Rico|1;PT|Portugal|351;KE|Quênia|254;KG|Quirguistão|996;GB|Reino Unido|44;CF|República Centro-Africana|236;DO|República Dominicana|1;CZ|República Tcheca|420;RE|Reunião|262;RO|Romênia|40;RW|Ruanda|250;RU|Rússia|7;WS|Samoa|685;SM|San Marino|378;LC|Santa Lúcia|1;ST|São Tomé e Príncipe|239;SN|Senegal|221;SL|Serra Leoa|232;RS|Sérvia|381;SG|Singapura|65;SY|Síria|963;SO|Somália|252;LK|Sri Lanka|94;SD|Sudão|249;SS|Sudão do Sul|211;SE|Suécia|46;CH|Suíça|41;SR|Suriname|597;TJ|Tadjiquistão|992;TH|Tailândia|66;TW|Taiwan|886;TZ|Tanzânia|255;TL|Timor-Leste|670;TG|Togo|228;TO|Tonga|676;TT|Trinidad e Tobago|1;TN|Tunísia|216;TM|Turcomenistão|993;TR|Turquia|90;UA|Ucrânia|380;UG|Uganda|256;UY|Uruguai|598;UZ|Uzbequistão|998;VU|Vanuatu|678;VA|Vaticano|379;VE|Venezuela|58;VN|Vietnã|84;ZM|Zâmbia|260;ZW|Zimbábue|263';
+  var list = RAW.split(';').map(function (r) { var p = r.split('|'); return { iso: p[0], name: p[1], ddi: p[2] }; });
+  var br = list[0], rest = list.slice(1).sort(function (a, b) { return a.name.localeCompare(b.name, 'pt-BR'); });
+  list = [br].concat(rest);
+  var byIso = {}; list.forEach(function (c) { byIso[c.iso] = c; });
+  var byDdi = {}; list.forEach(function (c) { if (!byDdi[c.ddi]) byDdi[c.ddi] = c; }); // 1 → Estados Unidos (1º da lista com esse DDI)
+  byDdi['1'] = byIso.US;
+
+  function digits(s) { return String(s == null ? '' : s).replace(/\D/g, ''); }
+  function flag(iso) { try { return String.fromCodePoint.apply(null, iso.split('').map(function (ch) { return 127397 + ch.charCodeAt(0); })); } catch (e) { return ''; } }
+  // Brasil: só dígitos nacionais (tira zeros à esquerda e o 55 quando sobra DDD+número)
+  function brDigits(s) { var d = digits(s).replace(/^0+/, ''); if (d.length > 11 && d.indexOf('55') === 0) d = d.slice(2); return d.slice(0, 11); }
+  function brMask(s) {
+    var d = brDigits(s);
+    if (d.length > 6) return '(' + d.slice(0, 2) + ') ' + d.slice(2, d.length > 10 ? 7 : 6) + '-' + d.slice(d.length > 10 ? 7 : 6);
+    if (d.length > 2) return '(' + d.slice(0, 2) + ') ' + d.slice(2);
+    return d;
+  }
+  function maxNat(iso) { return 15 - byIso[iso].ddi.length; }
+  function natDigits(iso, s) { return iso === 'BR' ? brDigits(s) : digits(s).replace(/^0+/, '').slice(0, maxNat(iso)); }
+  function mask(iso, s) { return iso === 'BR' ? brMask(s) : natDigits(iso, s); }
+  // Valor que é gravado: Brasil como sempre; outros países "+DDI+número"
+  function build(iso, raw) {
+    var d = natDigits(iso, raw);
+    if (!d) return '';
+    return iso === 'BR' ? brMask(d) : '+' + byIso[iso].ddi + d;
+  }
+  function validate(iso, raw, strict) {
+    var d = natDigits(iso, raw);
+    if (iso === 'BR') return strict ? (d.length === 10 || d.length === 11) : true;
+    return d.length >= 5 && d.length <= maxNat(iso);
+  }
+  // Lê o que está gravado (novo ou antigo) → país + número nacional
+  function parse(stored) {
+    var s = String(stored == null ? '' : stored).trim();
+    if (s.charAt(0) === '+') {
+      var d = digits(s);
+      for (var n = 3; n >= 1; n--) { var c = byDdi[d.slice(0, n)]; if (c && d.length > n) return { iso: c.iso, national: d.slice(n) }; }
+      return { iso: 'BR', national: d };
+    }
+    var bd = digits(s); if (bd.length > 11 && bd.indexOf('55') === 0) bd = bd.slice(2);
+    return { iso: 'BR', national: bd };
+  }
+  // Só dígitos para wa.me. Antigos (sem "+") seguem a regra de sempre (Brasil, 55 na frente).
+  function waDigits(stored) {
+    var s = String(stored == null ? '' : stored).trim(), d = digits(s);
+    if (!d) return '';
+    if (s.charAt(0) === '+') return d;
+    return (d.length >= 12 && d.indexOf('55') === 0) ? d : '55' + d;
+  }
+  function display(stored) {
+    var s = String(stored == null ? '' : stored).trim();
+    if (s.charAt(0) !== '+') return null;
+    var p = parse(s), c = byIso[p.iso];
+    return flag(c.iso) + ' +' + c.ddi + ' ' + p.national.replace(/(\d{3})(?=\d)/g, '$1 ');
+  }
+  return { list: list, byIso: byIso, flag: flag, mask: mask, build: build, validate: validate, parse: parse, waDigits: waDigits, display: display, natDigits: natDigits };
+})();
+/*PCORE-END*/
+
+var PC = {
+  enhance: function (id) {
+    var inp = document.getElementById(id);
+    if (!inp || inp.getAttribute('data-pc')) return;
+    inp.setAttribute('data-pc', '1');
+    var wrap = document.createElement('div'); wrap.className = 'pc-wrap';
+    var cc = document.createElement('div'); cc.className = 'pc-cc';
+    var lbl = document.createElement('span'); lbl.className = 'pc-lbl';
+    var sel = document.createElement('select'); sel.className = 'pc-sel'; sel.setAttribute('aria-label', 'País do telefone');
+    PCORE.list.forEach(function (c) {
+      var o = document.createElement('option'); o.value = c.iso;
+      o.textContent = PCORE.flag(c.iso) + ' ' + c.name + ' (+' + c.ddi + ')'; sel.appendChild(o);
+    });
+    sel.value = 'BR';
+    cc.appendChild(lbl); cc.appendChild(sel);
+    inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(cc); wrap.appendChild(inp);
+    inp.style.flex = '1 1 0'; inp.style.minWidth = '0'; inp.style.width = 'auto';
+    var ph = inp.getAttribute('placeholder') || '(43) 99999-9999';
+    inp.setAttribute('data-pc-ph', ph);
+    inp.setAttribute('inputmode', 'tel');
+    var paint = function () {
+      var c = PCORE.byIso[sel.value];
+      lbl.textContent = PCORE.flag(c.iso) + ' +' + c.ddi + ' ▾';
+      inp.setAttribute('placeholder', c.iso === 'BR' ? inp.getAttribute('data-pc-ph') : 'Número com DDD/código de área');
+    };
+    sel.addEventListener('change', function () { inp.value = PCORE.mask(sel.value, inp.value); paint(); });
+    inp.addEventListener('input', function () { var m = PCORE.mask(sel.value, inp.value); if (m !== inp.value) inp.value = m; });
+    paint();
+  },
+  _sel: function (inp) { return inp && inp.parentNode ? inp.parentNode.querySelector('.pc-sel') : null; },
+  // Valor para gravar. Se a profissional não mexeu num telefone antigo, devolve ele exatamente como estava.
+  get: function (id) {
+    var inp = document.getElementById(id); if (!inp) return '';
+    var sel = PC._sel(inp);
+    if (!inp.getAttribute('data-pc') || !sel) return inp.value.trim();
+    if (inp.hasAttribute('data-pc-orig') && inp.value === inp.getAttribute('data-pc-shown') && sel.value === inp.getAttribute('data-pc-iso')) return inp.getAttribute('data-pc-orig');
+    return PCORE.build(sel.value, inp.value);
+  },
+  valid: function (id, strict) {
+    var inp = document.getElementById(id); if (!inp) return true;
+    var sel = PC._sel(inp);
+    if (!inp.getAttribute('data-pc') || !sel) return inp.value.replace(/\D/g, '').length >= 10;
+    if (inp.hasAttribute('data-pc-orig') && inp.value === inp.getAttribute('data-pc-shown') && sel.value === inp.getAttribute('data-pc-iso')) return true; // não mexeu
+    return PCORE.validate(sel.value, inp.value, strict);
+  },
+  set: function (id, stored) {
+    var inp = document.getElementById(id); if (!inp) return;
+    var sel = PC._sel(inp);
+    if (!inp.getAttribute('data-pc') || !sel) { inp.value = stored || ''; return; }
+    var p = PCORE.parse(stored);
+    sel.value = p.iso;
+    inp.value = PCORE.mask(p.iso, p.national);
+    sel.dispatchEvent(new Event('change'));
+    inp.value = PCORE.mask(p.iso, p.national);
+    if (stored) { inp.setAttribute('data-pc-orig', String(stored)); inp.setAttribute('data-pc-shown', inp.value); inp.setAttribute('data-pc-iso', sel.value); }
+    else { inp.removeAttribute('data-pc-orig'); inp.removeAttribute('data-pc-shown'); inp.removeAttribute('data-pc-iso'); }
+  },
+  reset: function (id) { PC.set(id, ''); }
+};
+['f-phone', 'man-phone', 'retro-phone', 'tat-phone', 'mi-phone'].forEach(function (i) { PC.enhance(i); });
+function waDigits(ph) { return PCORE.waDigits(ph); }
+
+function fmtPhone(ph){var _pd=PCORE.display(ph);if(_pd)return _pd;const d=ph.replace(/\D/g,'');if(d.length===11)return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;if(d.length===10)return `(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;return ph}
+function phoneToWA(ph){return `https://wa.me/${waDigits(ph)}`}
 
 // ══════════════════════════════════════════════════
 // BOOKING STATE
@@ -2634,7 +2801,7 @@ function resetBooking() {
   BK = { cityId:null, procId:null, procData:null, promo:null, date:null, time:null, name:'', phone:'' };
   Object.keys(_promoCache).forEach(k => delete _promoCache[k]); // limpa cache por cidade
   document.getElementById('f-name').value = '';
-  document.getElementById('f-phone').value = '';
+  PC.reset('f-phone');
   const _w = document.getElementById('wa-wait'); if (_w) _w.style.display = 'none';
   goStep(1);
 }
@@ -3070,16 +3237,16 @@ function prefillClientData() {
   const nameEl  = document.getElementById('f-name');
   const phoneEl = document.getElementById('f-phone');
   if (savedName  && !nameEl.value)  nameEl.value  = savedName;
-  if (savedPhone && !phoneEl.value) phoneEl.value = savedPhone;
+  if (savedPhone && !phoneEl.value) PC.set('f-phone', savedPhone);
 }
 
 function validateInfo() {
   const name=document.getElementById('f-name').value.trim();
-  const phone=document.getElementById('f-phone').value.trim();
+  const phone=PC.get('f-phone');
   let ok=true;
   if(!name||name.length<2){document.getElementById('e-name').classList.remove('hidden');document.getElementById('f-name').classList.add('err');ok=false}
   else{document.getElementById('e-name').classList.add('hidden');document.getElementById('f-name').classList.remove('err')}
-  if(phone.replace(/\D/g,'').length<10){document.getElementById('e-phone').classList.remove('hidden');document.getElementById('f-phone').classList.add('err');ok=false}
+  if(!PC.valid('f-phone',true)){document.getElementById('e-phone').classList.remove('hidden');document.getElementById('f-phone').classList.add('err');ok=false}
   else{document.getElementById('e-phone').classList.add('hidden');document.getElementById('f-phone').classList.remove('err')}
   if(ok){BK.name=name;BK.phone=phone;goStep(6)}
 }
@@ -3346,8 +3513,7 @@ function sendWaSelf(auto) {
     '✅ _Agendamento confirmado!_',
   ].filter(Boolean).join('\n');
 
-  const phone   = BK.phone.replace(/\D/g, '');
-  const intlPhone = phone.startsWith('55') ? phone : '55' + phone;
+  const intlPhone = waDigits(BK.phone);
   const url     = `https://wa.me/${intlPhone}?text=${encodeURIComponent(lines)}`;
   if (auto === true) { window.location.href = url; return; }
   window.open(url, '_blank');
@@ -3378,8 +3544,7 @@ function sendAgendaWA(apptId) {
     '✅ _Agendamento confirmado!_',
   ].filter(Boolean).join('\n');
 
-  const phone    = (a.phone || '').replace(/\D/g, '');
-  const intl     = phone.startsWith('55') ? phone : '55' + phone;
+  const intl     = waDigits(a.phone || '');
   window.open('https://wa.me/' + intl + '?text=' + encodeURIComponent(lines), '_blank');
 }
 
@@ -3458,12 +3623,12 @@ async function initAdmin() {
 
 const SEC_TITLES={
   agenda:'Agenda',manual:'Agenda Manual',retro:'Agenda Retroativa','tatica':'Agenda Tática',blocked:'Bloquear Datas','avail':'Disponibilidade',released:'Liberar Datas',nps:'NPS — Satisfação',
-  revenue:'Receita',cockpit:'Cockpit Financeiro',receivables:'Contas a Receber',expenses:'Contas a Pagar','summary-fin':'Resumo Financeiro',annual:'Fechamento Anual',promos:'Promoções',commem:'Datas Comemorativas',webpush:'Web Push',
+  revenue:'Receita',cockpit:'Cockpit Financeiro',receivables:'Contas a Receber',charges:'Cobranças',expenses:'Contas a Pagar','summary-fin':'Resumo Financeiro',annual:'Fechamento Anual',promos:'Promoções',commem:'Datas Comemorativas',webpush:'Web Push',
   cities:'Cidades',schedules:'Configuração de Horários',report:'Agendamentos',historico:'Histórico de Atividades',lembretes:'Lembretes',
   procs:'Procedimentos','cert-config':'Certificados',profile:'Perfil & Senha',lgpd:'Log LGPD',backup:'Backup',
   mapa:'Mapa de Atendimento',consult:'Consultar Datas'
 };
-const ALL_SECS = ['agenda','manual','retro','tatica','blocked','released','avail','consult','report','historico','lembretes','nps','revenue','cockpit','receivables','expenses','summary-fin','annual','promos','commem','webpush','cities','schedules','procs','cert-config','profile','lgpd','backup','mapa'];
+const ALL_SECS = ['agenda','manual','retro','tatica','blocked','released','avail','consult','report','historico','lembretes','nps','revenue','cockpit','receivables','charges','expenses','summary-fin','annual','promos','commem','webpush','cities','schedules','procs','cert-config','profile','lgpd','backup','mapa'];
 
 function showSec(name){
   if (name === 'profile') renderBiometricProfileCard();
@@ -3480,6 +3645,7 @@ function showSec(name){
   if(name==='avail')        initAvail();
   if(name==='tatica')       initTatica();
   if(name==='receivables')  initReceivables();
+  if(name==='charges')      initCharges();
   if(name==='expenses')     initExpenses();
   if(name==='summary-fin')  initSummaryFin();
   if(name==='annual')       initAnnual();
@@ -4527,9 +4693,184 @@ async function sendReminder(apptId, phone, name, proc, st, et) {
       'Para confirmar ou cancelar sua agenda, clique no link abaixo:\n' +
       linkUrl + '\n\n' +
       'Aguardamos você! 🙏';
-    var wa = 'https://wa.me/55' + phone.replace(/\D/g,'') + '?text=' + encodeURIComponent(msg);
+    var wa = 'https://wa.me/' + waDigits(phone) + '?text=' + encodeURIComponent(msg);
     window.open(wa, '_blank');
     initLembretes();
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ── [Cobranças] ──────────────────────────────────────────────────────────────
+var CHG = { groups: [], pix: { configured: false } };
+function chgEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+function chgAgo(iso) {
+  if (!iso) return '';
+  var d = new Date(iso), now = new Date();
+  var a = new Date(d.getFullYear(), d.getMonth(), d.getDate()), b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var days = Math.round((b - a) / 86400000);
+  return days <= 0 ? 'hoje' : days === 1 ? 'ontem' : 'há ' + days + ' dias';
+}
+function chgDM(iso) { var m = String(iso || '').match(/^\d{4}-(\d{2})-(\d{2})/); return m ? m[2] + '/' + m[1] : ''; }
+
+async function initCharges() {
+  var list = document.getElementById('chg-list'), sum = document.getElementById('chg-sum');
+  if (list) list.innerHTML = '<div style="text-align:center;padding:32px;color:var(--text-light)">Carregando...</div>';
+  try {
+    var r = await GET('/api/charges');
+    CHG.groups = r.groups || []; CHG.pix = r.pix || { configured: false };
+    var banner = '';
+    if (!CHG.pix.configured) {
+      banner = '<div id="chg-nopix" style="background:#FFF4E5;border:1px solid #F0C98A;border-radius:var(--r-md);padding:12px 14px;margin-bottom:10px;font-size:13px;color:#7A4B00;line-height:1.5">' +
+        '⚠️ Cadastre sua chave Pix em <b>Meu Perfil</b> antes de cobrar.' +
+        '<div style="margin-top:8px"><button class="btn btn-secondary" onclick="showSec(\'profile\')" style="width:auto;padding:7px 12px;font-size:12px">Ir para Meu Perfil</button></div></div>';
+    }
+    if (sum) sum.innerHTML = banner + (CHG.groups.length
+      ? '<div style="display:flex;gap:16px;flex-wrap:wrap;background:#fff;border:1px solid var(--border-light);border-radius:var(--r-md);padding:12px 14px">' +
+        '<div><div style="font-size:11px;color:var(--text-light);font-weight:700;text-transform:uppercase;letter-spacing:.05em">Total a receber</div><div style="font-size:18px;font-weight:800;color:var(--dark)">' + fmtCurr(r.total) + '</div></div>' +
+        '<div><div style="font-size:11px;color:var(--text-light);font-weight:700;text-transform:uppercase;letter-spacing:.05em">Clientes</div><div style="font-size:18px;font-weight:800;color:var(--dark)">' + r.clients + '</div></div></div>'
+      : '');
+    if (!CHG.groups.length) {
+      if (list) list.innerHTML = '<div style="text-align:center;padding:40px 20px;color:var(--text-light);font-size:13px">Nenhuma cobrança pendente. 🎉<br>Aqui aparecem as sessões realizadas que ainda não foram pagas.</div>';
+      return;
+    }
+    var html = '';
+    CHG.groups.forEach(function(g) {
+      var st = g.status, informed = st === 'informed', sent = st === 'sent';
+      var sColor = informed ? '#2D7D52' : sent ? 'var(--gold)' : 'var(--text-light)';
+      var sTxt = informed ? '✅ Cliente informou que pagou'
+        : sent ? '📤 Cobrada ' + chgAgo(g.last_sent_at) + (g.sent_count > 1 ? ' · ' + g.sent_count + ' vezes' : '') + ' · aguardando'
+        : '⏳ Não cobrada';
+      var k = chgEsc(g.key);
+      var itemsHtml = g.items.map(function(i) {
+        return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--text);padding:3px 0">' +
+          '<span><b>' + chgDM(i.date) + '</b> · ' + chgEsc(i.proc_name) + (i.partial ? ' <span style="color:var(--text-light)">(restante)</span>' : '') + '</span>' +
+          '<span style="font-weight:700;white-space:nowrap">' + fmtCurr(i.owed) + '</span></div>';
+      }).join('');
+      html += '<div style="background:#fff;border-radius:var(--r-md);border:1px solid var(--border-light);overflow:hidden">' +
+        '<div style="padding:12px 14px 8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">' +
+          '<div><div style="font-size:14px;font-weight:800;color:var(--dark)">' + chgEsc(g.fullName) + '</div>' +
+          '<div style="font-size:12px;color:var(--text-light)">' + (g.hasPhone ? chgEsc(String(g.phone).charAt(0) === '+' ? fmtPhone(g.phone) : g.phoneDisplay) : '📵 Sem telefone cadastrado') + '</div></div>' +
+          '<div style="font-size:11px;font-weight:700;color:' + sColor + ';text-align:right;flex-shrink:0;max-width:52%">' + sTxt + '</div>' +
+        '</div>' +
+        '<div style="padding:4px 14px 10px">' + itemsHtml +
+          '<div style="display:flex;justify-content:space-between;font-size:14px;font-weight:800;color:var(--dark);border-top:1px dashed var(--border-light);margin-top:6px;padding-top:8px"><span>Total</span><span>' + fmtCurr(g.total) + '</span></div></div>' +
+        '<div style="padding:8px 14px 12px;border-top:1px solid var(--border-light);display:flex;gap:6px;flex-wrap:wrap">' +
+          (g.hasPhone ? '<button data-chg="send" data-key="' + k + '" class="btn ' + (sent || informed ? 'btn-secondary' : 'btn-primary') + '" style="font-size:12px;padding:7px 12px">📲 ' + (sent || informed ? 'Reenviar' : 'Enviar WhatsApp') + '</button>' : '') +
+          '<button data-chg="confirm" data-key="' + k + '" class="btn ' + (informed ? 'btn-primary' : 'btn-secondary') + '" style="font-size:12px;padding:7px 12px">✅ ' + (g.hasPhone ? 'Confirmar recebimento' : 'Marcar como pago') + '</button>' +
+          (informed ? '<button data-chg="notrec" data-key="' + k + '" class="btn btn-secondary" style="font-size:12px;padding:7px 12px;color:var(--error);border-color:var(--error)">❌ Não recebi</button>' : '') +
+        '</div></div>';
+    });
+    if (list) list.innerHTML = html;
+  } catch(e) {
+    if (list) list.innerHTML = '<div style="text-align:center;padding:24px;color:var(--error);font-size:13px">Erro: ' + chgEsc(e.message) + '</div>';
+  }
+}
+
+document.addEventListener('click', function(ev) {
+  var b = ev.target.closest && ev.target.closest('[data-chg]');
+  if (!b) return;
+  var act = b.getAttribute('data-chg'), key = b.getAttribute('data-key');
+  if (act === 'send') chgSend(key, b);
+  else if (act === 'confirm') chgOpenConfirm(key);
+  else if (act === 'notrec') chgNotReceived(key);
+});
+
+async function chgSend(key, btn) {
+  if (!CHG.pix.configured) {
+    showToast('Cadastre sua chave Pix em Meu Perfil antes de cobrar.', 'error');
+    var nb = document.getElementById('chg-nopix'); if (nb) nb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    var r = await POST('/api/charges/send', { key: key });
+    window.open(r.wa_url, '_blank');
+    initCharges();
+  } catch(e) { showToast(e.message, 'error'); if (btn) btn.disabled = false; }
+}
+
+function chgOpenConfirm(key) {
+  var g = CHG.groups.filter(function(x) { return x.key === key; })[0];
+  if (!g) return;
+  var rows = g.items.map(function(i) {
+    return '<label style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border-light);font-size:13px;cursor:pointer">' +
+      '<input type="checkbox" class="chg-ck" value="' + chgEsc(i.id) + '" data-v="' + i.owed + '" checked onchange="chgSumUpdate()" style="width:20px;height:20px;flex-shrink:0">' +
+      '<span style="flex:1"><b>' + chgDM(i.date) + '</b> · ' + chgEsc(i.proc_name) + (i.partial ? ' <span style="color:var(--text-light)">(restante)</span>' : '') + '</span>' +
+      '<span style="font-weight:700;white-space:nowrap">' + fmtCurr(i.owed) + '</span></label>';
+  }).join('');
+  document.getElementById('modal-card').innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div class="modal-ttl">Confirmar recebimento</div><button class="modal-close" onclick="closeModal()">✕</button></div>' +
+    '<div style="font-size:12px;color:var(--text-light);margin-bottom:8px">' + chgEsc(g.fullName) + ' · desmarque o que ainda não foi pago.</div>' +
+    '<div>' + rows + '</div>' +
+    '<div style="display:flex;justify-content:space-between;font-size:15px;font-weight:800;padding:12px 0"><span>Total recebido</span><span id="chg-ck-sum"></span></div>' +
+    '<button id="chg-ok" class="btn btn-primary" data-key="' + chgEsc(key) + '" onclick="chgConfirm(this.getAttribute(\'data-key\'))">✅ Confirmar</button>';
+  document.getElementById('modal-bg').classList.remove('hidden');
+  chgSumUpdate();
+}
+
+function chgSumUpdate() {
+  var tot = 0, n = 0;
+  document.querySelectorAll('.chg-ck').forEach(function(c) { if (c.checked) { tot += Number(c.getAttribute('data-v')) || 0; n++; } });
+  var el = document.getElementById('chg-ck-sum'); if (el) el.textContent = fmtCurr(tot);
+  var b = document.getElementById('chg-ok'); if (b) b.disabled = !n;
+}
+
+async function chgConfirm(key) {
+  var ids = []; document.querySelectorAll('.chg-ck').forEach(function(c) { if (c.checked) ids.push(c.value); });
+  if (!ids.length) return;
+  var b = document.getElementById('chg-ok'); if (b) b.disabled = true;
+  try {
+    await POST('/api/charges/confirm', { key: key, appointment_ids: ids });
+    closeModal();
+    showToast('Recebimento confirmado ✅', 'ok');
+    initCharges();
+  } catch(e) { showToast(e.message, 'error'); if (b) b.disabled = false; }
+}
+
+async function chgNotReceived(key) {
+  try { await POST('/api/charges/not-received', { key: key }); initCharges(); }
+  catch(e) { showToast(e.message, 'error'); }
+}
+
+// ── [Cobranças] Informações de pagamento (Meu Perfil) ───────────────────────
+var PAY_PH = { cpf: '000.000.000-00', cnpj: '00.000.000/0000-00', phone: '(00) 00000-0000', email: 'voce@exemplo.com', random: '00000000-0000-0000-0000-000000000000' };
+function payMask(type, v) {
+  v = String(v || '');
+  if (type === 'cpf') { var d = v.replace(/\D/g, '').slice(0, 11); return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1-$2'); }
+  if (type === 'cnpj') { var c = v.replace(/[^0-9a-zA-Z]/g, '').toUpperCase().slice(0, 14), o = c.slice(0, 2); if (c.length > 2) o += '.' + c.slice(2, 5); if (c.length > 5) o += '.' + c.slice(5, 8); if (c.length > 8) o += '/' + c.slice(8, 12); if (c.length > 12) o += '-' + c.slice(12); return o; }
+  if (type === 'phone') { var p = v.replace(/\D/g, '').slice(0, 11); return p.length > 6 ? '(' + p.slice(0, 2) + ') ' + p.slice(2, p.length > 10 ? 7 : 6) + '-' + p.slice(p.length > 10 ? 7 : 6) : p.length > 2 ? '(' + p.slice(0, 2) + ') ' + p.slice(2) : p; }
+  if (type === 'email') return v.replace(/\s/g, '').toLowerCase();
+  if (type === 'random') { var h = v.replace(/[^0-9a-fA-F]/g, '').toLowerCase().slice(0, 32), q = h.slice(0, 8); if (h.length > 8) q += '-' + h.slice(8, 12); if (h.length > 12) q += '-' + h.slice(12, 16); if (h.length > 16) q += '-' + h.slice(16, 20); if (h.length > 20) q += '-' + h.slice(20); return q; }
+  return v;
+}
+function payTypeChanged() {
+  var t = document.getElementById('pay-type').value, k = document.getElementById('pay-key');
+  k.value = ''; k.placeholder = PAY_PH[t] || 'Selecione o tipo primeiro';
+  k.setAttribute('inputmode', t === 'cpf' || t === 'cnpj' ? (t === 'cpf' ? 'numeric' : 'text') : t === 'phone' ? 'tel' : t === 'email' ? 'email' : 'text');
+}
+function payKeyInput() {
+  var t = document.getElementById('pay-type').value, k = document.getElementById('pay-key');
+  var m = payMask(t, k.value); if (m !== k.value) k.value = m;
+}
+async function loadPaymentInfo() {
+  try {
+    var p = await GET('/api/admin/payment-info');
+    var tEl = document.getElementById('pay-type'); if (!tEl) return;
+    tEl.value = p.pix_type || '';
+    payTypeChanged();
+    document.getElementById('pay-key').value = p.pix_type ? payMask(p.pix_type, p.pix_display || p.pix_key) : '';
+    document.getElementById('pay-holder').value = p.pix_holder || '';
+  } catch(e) {}
+}
+async function savePaymentInfo() {
+  try {
+    await PUT('/api/admin/payment-info', {
+      pix_type: document.getElementById('pay-type').value,
+      pix_key: document.getElementById('pay-key').value,
+      pix_holder: document.getElementById('pay-holder').value
+    });
+    showToast('Informações de pagamento salvas ✅', 'ok');
+    loadPaymentInfo();
   } catch(e) { showToast(e.message, 'error'); }
 }
 
@@ -5345,7 +5686,7 @@ async function openEditModal(apptId) {
       </select>
     </div>
     <div class="fg"><label>Nome do cliente</label><input type="text" id="ed-name" value="${appt.name||''}"></div>
-    <div class="fg"><label>WhatsApp</label><input type="tel" id="ed-phone" value="${appt.phone||''}"></div>
+    <div class="fg"><label>WhatsApp</label><input type="tel" id="ed-phone" value="${appt.phone||''}" placeholder="(43) 99999-9999"></div>
     <div class="fg"><label>Data</label><input type="date" id="ed-date" value="${String(appt.date).slice(0,10)}" onchange="onEditDateChange('${apptId}')"></div>
     <div class="fg">
       <label>Horário</label>
@@ -5384,6 +5725,7 @@ async function openEditModal(apptId) {
       <button class="btn btn-secondary" onclick="closeModal()" style="flex:1;width:auto">Cancelar</button>
     </div>
   `;
+  PC.enhance('ed-phone'); PC.set('ed-phone', appt.phone || '');
   document.getElementById('modal-bg').classList.remove('hidden');
 
   // Carrega horários disponíveis para a data atual
@@ -5457,13 +5799,14 @@ async function onEditDateChange(apptId) {
 
 async function saveEdit(apptId) {
   const name   = document.getElementById('ed-name').value.trim();
-  const phone  = document.getElementById('ed-phone').value.trim();
+  const phone  = PC.get('ed-phone');
   const date   = document.getElementById('ed-date').value;
   const st     = document.getElementById('ed-time').value;
   const cityId = document.getElementById('ed-city').value;
   const procId = document.getElementById('ed-proc').value;
   const price  = document.getElementById('ed-price').value;
   if (!name||!phone||!date||!st) { showToast('Preencha todos os campos','error'); return; }
+  if (!PC.valid('ed-phone')) { showToast('Informe um WhatsApp válido para o país escolhido','error'); return; }
 
   const allProcs = await getProcs();
   const p = allProcs.find(x => Number(x.id) === Number(procId));
@@ -6490,7 +6833,7 @@ async function saveTatica() {
   const st      = document.getElementById('tat-st').value;
   const et      = document.getElementById('tat-et').value;
   const name    = document.getElementById('tat-name').value.trim();
-  const phone   = document.getElementById('tat-phone').value.trim();
+  const phone   = PC.get('tat-phone');
   const status  = document.getElementById('tat-status').value;
   const price   = document.getElementById('tat-price').value;
   const msg     = document.getElementById('tat-success-msg');
@@ -6498,6 +6841,7 @@ async function saveTatica() {
   if (!cityEl.value || !procEl.value || !date || !st || !name) {
     showToast('Preencha os campos obrigatórios (*)', 'error'); return;
   }
+  if (phone && !PC.valid('tat-phone')) { showToast('Informe um WhatsApp válido para o país escolhido','error'); return; }
   if (!et) { showToast('Selecione o procedimento e o horário de início', 'error'); return; }
 
   const cityName = cityEl.options[cityEl.selectedIndex]?.dataset?.name || cityEl.options[cityEl.selectedIndex]?.text || '';
@@ -6525,7 +6869,7 @@ async function saveTatica() {
     document.getElementById('tat-st').value    = '';
     document.getElementById('tat-et').value    = '';
     document.getElementById('tat-name').value  = '';
-    document.getElementById('tat-phone').value = '';
+    PC.reset('tat-phone');
     document.getElementById('tat-price').value = '';
     document.getElementById('tat-status').value = 'confirmed';
     _tatProcs = [];
@@ -7646,12 +7990,13 @@ async function retroSave() {
   const st      = document.getElementById('retro-st').value;
   const et      = document.getElementById('retro-et').value;
   const name    = document.getElementById('retro-name').value.trim();
-  const phone   = document.getElementById('retro-phone').value.trim();
+  const phone   = PC.get('retro-phone');
   const status  = document.getElementById('retro-status').value;
   const priceV  = document.getElementById('retro-price').value;
   const msgEl   = document.getElementById('retro-conflict-msg');
 
   if (!cityId)         { showToast('Selecione a cidade','error'); return; }
+  if (phone && !PC.valid('retro-phone')) { showToast('Informe um WhatsApp válido para o país escolhido','error'); return; }
   if (!procSel.value)  { showToast('Selecione o procedimento','error'); return; }
   if (!date)           { showToast('Informe a data','error'); return; }
   if (!st)             { showToast('Informe o horário de início','error'); return; }
@@ -7678,7 +8023,7 @@ async function retroSave() {
     });
     showToast('✅ Lançado: ' + name + ' · ' + date + ' ' + st, 'ok', 5000);
     document.getElementById('retro-name').value  = '';
-    document.getElementById('retro-phone').value = '';
+    PC.reset('retro-phone');
     document.getElementById('retro-price').value = '';
     document.getElementById('retro-st').value    = '';
     document.getElementById('retro-et').value    = '';
@@ -8585,6 +8930,7 @@ async function loadProfile() {
     const loginEl = document.getElementById('pf-login');
     if (loginEl) loginEl.value = p.login || '';
   } catch(e){showToast('Erro ao carregar perfil','error')}
+  loadPaymentInfo();
 }
 
 async function testSendEmail() {
@@ -8650,7 +8996,7 @@ function manReset() {
   const phoneEl = document.getElementById('man-phone');
   const btn     = document.getElementById('man-save-btn');
   if (nameEl)  nameEl.value  = '';
-  if (phoneEl) phoneEl.value = '';
+  if (phoneEl) PC.reset('man-phone');
   if (btn) { btn.textContent = '✓ Confirmar Agendamento'; btn.disabled = false; }
 }
 
@@ -8812,9 +9158,9 @@ function manGoStep4() {
 
 async function manSave() {
   const name  = document.getElementById('man-name').value.trim();
-  const phone = document.getElementById('man-phone').value.trim();
+  const phone = PC.get('man-phone');
   if(!name || name.length < 2) { showToast('Informe o nome do cliente','error'); return; }
-  if(phone.replace(/\D/g,'').length < 10) { showToast('Informe um WhatsApp válido','error'); return; }
+  if(!PC.valid('man-phone',true)) { showToast('Informe um WhatsApp válido','error'); return; }
 
   // Recorrência ativa → usar endpoint específico
   const recurOn   = document.getElementById('man-recur-toggle')?.checked;
@@ -11329,7 +11675,7 @@ function mapaOpenAddItem() {
   _mapaEditItem = null;
   document.getElementById('mapa-item-modal-ttl').textContent = 'Novo Atendimento';
   document.getElementById('mi-name').value  = '';
-  document.getElementById('mi-phone').value = '';
+  PC.reset('mi-phone');
   document.getElementById('mi-proc').value  = '';
   document.getElementById('mi-st').value    = '';
   document.getElementById('mi-et').value    = '';
@@ -11343,7 +11689,7 @@ function mapaOpenEditItem(itemId) {
   _mapaEditItem = it;
   document.getElementById('mapa-item-modal-ttl').textContent = 'Editar Atendimento';
   document.getElementById('mi-name').value  = it.client_name;
-  document.getElementById('mi-phone').value = it.client_phone || '';
+  PC.set('mi-phone', it.client_phone || '');
   // Seleciona procedimento pelo nome no select
   const sel = document.getElementById('mi-proc');
   const opts = Array.from(sel.options);
@@ -11365,7 +11711,7 @@ async function mapaSaveItem() {
   const procName = sel.options[sel.selectedIndex]?.dataset?.name || sel.options[sel.selectedIndex]?.text || '';
   const body = {
     client_name:  document.getElementById('mi-name').value.trim(),
-    client_phone: document.getElementById('mi-phone').value.trim(),
+    client_phone: PC.get('mi-phone'),
     proc_name:    procName.trim(),
     st:           document.getElementById('mi-st').value,
     et:           document.getElementById('mi-et').value,

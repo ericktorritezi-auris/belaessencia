@@ -381,6 +381,7 @@
     <a href="#financeiro" class="toc-link">💰 Receita</a>
     <a href="#cockpit" class="toc-link">🎯 Cockpit</a>
     <a href="#contas-receber" class="toc-link">📋 Contas a Receber</a>
+    <a href="#cobrancas" class="toc-link">💬 Cobranças</a>
     <a href="#contas-pagar" class="toc-link">💸 Contas a Pagar</a>
     <a href="#resumo-financeiro" class="toc-link">📊 Resumo Financeiro</a>
     <a href="#fechamento-anual" class="toc-link">📘 Fechamento Anual</a>
@@ -415,6 +416,7 @@
       <a href="#financeiro">💰 Receita</a>
       <a href="#cockpit">🎯 Cockpit</a>
       <a href="#contas-receber">📋 Contas a Receber</a>
+      <a href="#cobrancas">💬 Cobranças</a>
       <a href="#contas-pagar">💸 Contas a Pagar</a>
       <a href="#resumo-financeiro">📊 Resumo Financeiro</a>
       <a href="#fechamento-anual">📘 Fechamento Anual</a>
@@ -486,6 +488,7 @@
             <div class="feat-item"><span>💰</span><p><strong>Receita</strong> — Visão geral de faturamento por período (hoje, semana, mês, ano)</p></div>
             <div class="feat-item"><span>🎯</span><p><strong>Cockpit</strong> — Análise mensal aprofundada com top procedimentos, cidades, dias e clientes destaque</p></div>
             <div class="feat-item"><span>📋</span><p><strong>Contas a Receber</strong> — Lista de procedimentos pagos e pendentes com controle de pagamento</p></div>
+            <div class="feat-item"><span>💬</span><p><strong>Cobranças</strong> — Cobre as sessões realizadas que ainda não foram pagas, por WhatsApp, com Pix e botão "Já paguei"</p></div>
             <div class="feat-item"><span>💸</span><p><strong>Contas a Pagar</strong> — Registre despesas por categoria (alimentação, combustível, aluguel, comissão, etc.)</p></div>
             <div class="feat-item"><span>📊</span><p><strong>Resumo Financeiro</strong> — Lucro do mês (receita recebida − despesas) com comparativo ao mês anterior</p></div>
           </div>
@@ -702,6 +705,45 @@
         </div>
       </section>
 
+      <!-- COBRANÇAS -->
+      <section class="section" id="cobrancas">
+        <div class="section-header">
+          <div class="section-icon">💬</div>
+          <div class="section-title">Cobranças</div>
+        </div>
+        <div class="section-body">
+          <p>Cobre as clientes que ainda não pagaram, com uma mensagem carinhosa no WhatsApp, a sua chave Pix e um botão <strong>"Já paguei"</strong> para a cliente te avisar. Acesse pelo menu lateral em <strong>💬 Cobranças</strong> (grupo Financeiro, logo abaixo de Contas a Receber).</p>
+          <div class="sub">
+            <h4>Quem aparece</h4>
+            <p>Somente sessões com status <strong>Realizado</strong> que estão <strong>sem pagamento</strong> ou com <strong>pagamento parcial</strong> (nesse caso, é cobrado apenas o restante). Sessões apenas confirmadas, mesmo com a data passada, não entram. Quando você marca a sessão como paga em qualquer tela do sistema, ela sai de Cobranças sozinha.</p>
+          </div>
+          <div class="sub">
+            <h4>Um cartão por telefone</h4>
+            <p>As sessões em aberto são agrupadas pelo <strong>telefone</strong>: se a mesma pessoa tem várias sessões (ou agendou para outras pessoas usando o mesmo número), você envia <strong>uma única mensagem</strong> com todas as sessões, o total e o Pix. Sessões sem telefone aparecem em cartões separados, sem botão de WhatsApp, apenas com <strong>Marcar como pago</strong>.</p>
+          </div>
+          <div class="sub">
+            <h4>Enviando a cobrança</h4>
+            <p>Toque em <strong>📲 Enviar WhatsApp</strong>. O WhatsApp abre com a mensagem pronta (apresentação da Bella, sessões, total, chave Pix, titular e o link <em>"Já paguei"</em>). O cartão passa a mostrar <strong>Cobrada</strong>, quantas vezes você enviou e quando foi a última. Use <strong>Reenviar</strong> quando quiser lembrar de novo: o link é sempre o mesmo.</p>
+          </div>
+          <div class="sub">
+            <h4>Quando a cliente clica em "Já paguei"</h4>
+            <p>O cartão muda para <strong>Cliente informou que pagou</strong> e você recebe uma notificação. <strong>O sistema não dá baixa sozinho:</strong> a cliente apenas avisa, e só você confirma depois de conferir o Pix. Abrir o link não registra nada; só o clique no botão.</p>
+            <div class="feat-list" style="margin-top:8px">
+              <div class="feat-item"><span>✅</span><p><strong>Confirmar recebimento</strong> — abre a lista das sessões, todas marcadas. Desmarque as que ainda não foram pagas e confirme. As marcadas ficam como pagas; as demais continuam em Cobranças.</p></div>
+              <div class="feat-item"><span>❌</span><p><strong>Não recebi</strong> — o cartão volta para "aguardando" e a cobrança continua.</p></div>
+            </div>
+          </div>
+          <div class="sub">
+            <h4>Sem chave Pix cadastrada</h4>
+            <p>Se você ainda não cadastrou a chave, o envio é bloqueado e aparece o aviso <em>"Cadastre sua chave Pix em Meu Perfil antes de cobrar"</em>, com um atalho para o perfil.</p>
+          </div>
+          <div class="tip">
+            <span>💡</span>
+            <p>O topo da tela mostra o <strong>total a receber</strong> e o <strong>número de clientes</strong> com pendência. Use <strong>↻ Atualizar</strong> para recarregar.</p>
+          </div>
+        </div>
+      </section>
+
       <!-- CURSOS E CERTIFICADOS -->
       <section class="section" id="cursos-certificados">
         <div class="section-header">
@@ -767,6 +809,16 @@
           <div class="tip">
             <span>💡</span>
             <p>Após salvar, você é redirecionada para a Agenda e pode fazer um novo agendamento imediatamente.</p>
+          </div>
+          <div class="sub" id="telefone-pais">
+            <h4>WhatsApp de clientes de outros países</h4>
+            <p>Ao lado de todo campo de WhatsApp (agendamento da cliente, Agenda Manual, Retroativa, Tática, edição de agendamento e Mapa de Atendimento) existe um seletor de <strong>país</strong>, sempre iniciado em <strong>🇧🇷 Brasil (+55)</strong>. Para uma cliente do Brasil, nada muda: basta digitar o DDD e o número. Para uma cliente de fora, toque no país, escolha o dela e digite o número.</p>
+<p>A <strong>Bella</strong> (chat de agendamento) também tem o seletor de país: aparece só na hora de pedir o telefone, já em Brasil (+55). Quem já usou a Bella continua sendo reconhecida normalmente, com o número no formato antigo ou novo.</p>
+            <p>O número de outro país é guardado com o código do país (por exemplo, <code>+351912345678</code>) e aparece na agenda com a bandeira. O botão de WhatsApp e as <a href="#cobrancas">Cobranças</a> usam o código certo, e cada pessoa fica agrupada pelo próprio número.</p>
+            <div class="info-box">
+              <span>ℹ️</span>
+              <p>Telefones já cadastrados <strong>não são alterados</strong>: continuam funcionando exatamente como antes (Brasil). Ao editar um agendamento antigo sem mexer no telefone, ele é preservado como estava.</p>
+            </div>
           </div>
         </div>
       </section>
@@ -1804,6 +1856,11 @@
             <h4>Alterar login</h4>
             <p>Seu login de acesso ao painel também pode ser alterado. Na seção <strong>Dados do Profissional</strong>, o campo <strong>Login</strong> agora é editável. Altere para um login de sua preferência e clique em <strong>Salvar dados</strong>.</p>
             <p>Regras: mínimo 3 caracteres, apenas letras, números e os símbolos <code>. _ -</code>. Sem espaços.</p>
+          </div>
+          <div class="sub">
+            <h4>Informações de pagamento (Pix)</h4>
+            <p>No card <strong>💰 Informações de pagamento</strong>, escolha o <strong>tipo da chave</strong> (CPF, CNPJ, telefone, e-mail ou chave aleatória), digite a chave e, se quiser, o <strong>nome do titular</strong> (opcional). O sistema formata a chave e confere se ela é válida. Clique em <strong>"Salvar informações de pagamento"</strong>.</p>
+            <p>Essa chave aparece nas mensagens de <a href="#cobrancas">Cobranças</a>. Ao alterá-la aqui, vale para todas as próximas mensagens e para o link que a cliente abre, inclusive nas cobranças já enviadas.</p>
           </div>
           <div class="sub">
             <h4>Alterar senha</h4>

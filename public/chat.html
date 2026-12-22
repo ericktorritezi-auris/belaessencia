@@ -202,6 +202,10 @@
       border-top: 1px solid rgba(var(--rose-rgb), .10);
       flex-wrap: wrap;
     }
+    /* Seletor de país (só aparece na hora de pedir o telefone) */
+    #pc-chat { position: relative; flex: 0 0 auto; align-self: flex-end; display: none; }
+    #pc-chat .pc-lbl { height: 42px; display: flex; align-items: center; padding: 0 12px; border: 1.5px solid var(--chip-border); border-radius: 22px; background: #fff; font-size: 14px; white-space: nowrap; color: #1A1214; }
+    #pc-chat select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
     #msg-input {
       flex: 1;
       min-width: 0;
@@ -389,6 +393,94 @@ const bk = {
 const $msgs   = document.getElementById('messages');
 const $chips  = document.getElementById('chip-area');
 const $input  = document.getElementById('msg-input');
+
+// ── Telefone com país ───────────────────────────────────────────────
+// Brasil segue exatamente como sempre (texto livre, sem DDI). Outro país grava "+DDI número".
+/*PCORE-START*/
+var PCORE = (function () {
+  var RAW = 'BR|Brasil|55;AF|Afeganistão|93;ZA|África do Sul|27;AL|Albânia|355;DE|Alemanha|49;AD|Andorra|376;AO|Angola|244;SA|Arábia Saudita|966;DZ|Argélia|213;AR|Argentina|54;AM|Armênia|374;AW|Aruba|297;AU|Austrália|61;AT|Áustria|43;AZ|Azerbaijão|994;BS|Bahamas|1;BH|Bahrein|973;BD|Bangladesh|880;BB|Barbados|1;BE|Bélgica|32;BZ|Belize|501;BJ|Benin|229;BY|Bielorrússia|375;BO|Bolívia|591;BA|Bósnia e Herzegovina|387;BW|Botsuana|267;BN|Brunei|673;BG|Bulgária|359;BF|Burkina Faso|226;BI|Burundi|257;BT|Butão|975;CV|Cabo Verde|238;CM|Camarões|237;KH|Camboja|855;CA|Canadá|1;QA|Catar|974;KZ|Cazaquistão|7;TD|Chade|235;CL|Chile|56;CN|China|86;CY|Chipre|357;CO|Colômbia|57;KM|Comores|269;CG|Congo|242;CD|Congo (Rep. Dem.)|243;KR|Coreia do Sul|82;KP|Coreia do Norte|850;CI|Costa do Marfim|225;CR|Costa Rica|506;HR|Croácia|385;CU|Cuba|53;CW|Curaçao|599;DK|Dinamarca|45;DJ|Djibuti|253;EG|Egito|20;SV|El Salvador|503;AE|Emirados Árabes Unidos|971;EC|Equador|593;ER|Eritreia|291;SK|Eslováquia|421;SI|Eslovênia|386;ES|Espanha|34;US|Estados Unidos|1;EE|Estônia|372;SZ|Essuatíni|268;ET|Etiópia|251;FJ|Fiji|679;PH|Filipinas|63;FI|Finlândia|358;FR|França|33;GA|Gabão|241;GM|Gâmbia|220;GH|Gana|233;GE|Geórgia|995;GI|Gibraltar|350;GR|Grécia|30;GL|Groenlândia|299;GP|Guadalupe|590;GU|Guam|1;GT|Guatemala|502;GF|Guiana Francesa|594;GY|Guiana|592;GN|Guiné|224;GW|Guiné-Bissau|245;GQ|Guiné Equatorial|240;HT|Haiti|509;NL|Holanda (Países Baixos)|31;HN|Honduras|504;HK|Hong Kong|852;HU|Hungria|36;YE|Iêmen|967;KY|Ilhas Cayman|1;FO|Ilhas Faroé|298;IN|Índia|91;ID|Indonésia|62;IR|Irã|98;IQ|Iraque|964;IE|Irlanda|353;IS|Islândia|354;IL|Israel|972;IT|Itália|39;JM|Jamaica|1;JP|Japão|81;JO|Jordânia|962;XK|Kosovo|383;KW|Kuwait|965;LA|Laos|856;LS|Lesoto|266;LV|Letônia|371;LB|Líbano|961;LR|Libéria|231;LY|Líbia|218;LI|Liechtenstein|423;LT|Lituânia|370;LU|Luxemburgo|352;MO|Macau|853;MK|Macedônia do Norte|389;MG|Madagascar|261;MY|Malásia|60;MW|Malaui|265;MV|Maldivas|960;ML|Mali|223;MT|Malta|356;MA|Marrocos|212;MQ|Martinica|596;MU|Maurício|230;MR|Mauritânia|222;MX|México|52;MM|Mianmar|95;FM|Micronésia|691;MZ|Moçambique|258;MD|Moldávia|373;MC|Mônaco|377;MN|Mongólia|976;ME|Montenegro|382;NA|Namíbia|264;NP|Nepal|977;NI|Nicarágua|505;NE|Níger|227;NG|Nigéria|234;NO|Noruega|47;NC|Nova Caledônia|687;NZ|Nova Zelândia|64;OM|Omã|968;PW|Palau|680;PS|Palestina|970;PA|Panamá|507;PG|Papua-Nova Guiné|675;PK|Paquistão|92;PY|Paraguai|595;PE|Peru|51;PF|Polinésia Francesa|689;PL|Polônia|48;PR|Porto Rico|1;PT|Portugal|351;KE|Quênia|254;KG|Quirguistão|996;GB|Reino Unido|44;CF|República Centro-Africana|236;DO|República Dominicana|1;CZ|República Tcheca|420;RE|Reunião|262;RO|Romênia|40;RW|Ruanda|250;RU|Rússia|7;WS|Samoa|685;SM|San Marino|378;LC|Santa Lúcia|1;ST|São Tomé e Príncipe|239;SN|Senegal|221;SL|Serra Leoa|232;RS|Sérvia|381;SG|Singapura|65;SY|Síria|963;SO|Somália|252;LK|Sri Lanka|94;SD|Sudão|249;SS|Sudão do Sul|211;SE|Suécia|46;CH|Suíça|41;SR|Suriname|597;TJ|Tadjiquistão|992;TH|Tailândia|66;TW|Taiwan|886;TZ|Tanzânia|255;TL|Timor-Leste|670;TG|Togo|228;TO|Tonga|676;TT|Trinidad e Tobago|1;TN|Tunísia|216;TM|Turcomenistão|993;TR|Turquia|90;UA|Ucrânia|380;UG|Uganda|256;UY|Uruguai|598;UZ|Uzbequistão|998;VU|Vanuatu|678;VA|Vaticano|379;VE|Venezuela|58;VN|Vietnã|84;ZM|Zâmbia|260;ZW|Zimbábue|263';
+  var list = RAW.split(';').map(function (r) { var p = r.split('|'); return { iso: p[0], name: p[1], ddi: p[2] }; });
+  var br = list[0], rest = list.slice(1).sort(function (a, b) { return a.name.localeCompare(b.name, 'pt-BR'); });
+  list = [br].concat(rest);
+  var byIso = {}; list.forEach(function (c) { byIso[c.iso] = c; });
+  var byDdi = {}; list.forEach(function (c) { if (!byDdi[c.ddi]) byDdi[c.ddi] = c; }); // 1 → Estados Unidos (1º da lista com esse DDI)
+  byDdi['1'] = byIso.US;
+
+  function digits(s) { return String(s == null ? '' : s).replace(/\D/g, ''); }
+  function flag(iso) { try { return String.fromCodePoint.apply(null, iso.split('').map(function (ch) { return 127397 + ch.charCodeAt(0); })); } catch (e) { return ''; } }
+  // Brasil: só dígitos nacionais (tira zeros à esquerda e o 55 quando sobra DDD+número)
+  function brDigits(s) { var d = digits(s).replace(/^0+/, ''); if (d.length > 11 && d.indexOf('55') === 0) d = d.slice(2); return d.slice(0, 11); }
+  function brMask(s) {
+    var d = brDigits(s);
+    if (d.length > 6) return '(' + d.slice(0, 2) + ') ' + d.slice(2, d.length > 10 ? 7 : 6) + '-' + d.slice(d.length > 10 ? 7 : 6);
+    if (d.length > 2) return '(' + d.slice(0, 2) + ') ' + d.slice(2);
+    return d;
+  }
+  function maxNat(iso) { return 15 - byIso[iso].ddi.length; }
+  function natDigits(iso, s) { return iso === 'BR' ? brDigits(s) : digits(s).replace(/^0+/, '').slice(0, maxNat(iso)); }
+  function mask(iso, s) { return iso === 'BR' ? brMask(s) : natDigits(iso, s); }
+  // Valor que é gravado: Brasil como sempre; outros países "+DDI+número"
+  function build(iso, raw) {
+    var d = natDigits(iso, raw);
+    if (!d) return '';
+    return iso === 'BR' ? brMask(d) : '+' + byIso[iso].ddi + d;
+  }
+  function validate(iso, raw, strict) {
+    var d = natDigits(iso, raw);
+    if (iso === 'BR') return strict ? (d.length === 10 || d.length === 11) : true;
+    return d.length >= 5 && d.length <= maxNat(iso);
+  }
+  // Lê o que está gravado (novo ou antigo) → país + número nacional
+  function parse(stored) {
+    var s = String(stored == null ? '' : stored).trim();
+    if (s.charAt(0) === '+') {
+      var d = digits(s);
+      for (var n = 3; n >= 1; n--) { var c = byDdi[d.slice(0, n)]; if (c && d.length > n) return { iso: c.iso, national: d.slice(n) }; }
+      return { iso: 'BR', national: d };
+    }
+    var bd = digits(s); if (bd.length > 11 && bd.indexOf('55') === 0) bd = bd.slice(2);
+    return { iso: 'BR', national: bd };
+  }
+  // Só dígitos para wa.me. Antigos (sem "+") seguem a regra de sempre (Brasil, 55 na frente).
+  function waDigits(stored) {
+    var s = String(stored == null ? '' : stored).trim(), d = digits(s);
+    if (!d) return '';
+    if (s.charAt(0) === '+') return d;
+    return (d.length >= 12 && d.indexOf('55') === 0) ? d : '55' + d;
+  }
+  function display(stored) {
+    var s = String(stored == null ? '' : stored).trim();
+    if (s.charAt(0) !== '+') return null;
+    var p = parse(s), c = byIso[p.iso];
+    return flag(c.iso) + ' +' + c.ddi + ' ' + p.national.replace(/(\d{3})(?=\d)/g, '$1 ');
+  }
+  return { list: list, byIso: byIso, flag: flag, mask: mask, build: build, validate: validate, parse: parse, waDigits: waDigits, display: display, natDigits: natDigits };
+})();
+/*PCORE-END*/
+var PCHAT = {
+  iso: 'BR', el: null, sel: null, lbl: null, ph: 'Ex: 11 99999-9999',
+  paint: function () {
+    var c = PCORE.byIso[PCHAT.iso];
+    PCHAT.lbl.textContent = PCORE.flag(c.iso) + ' +' + c.ddi + ' ▾';
+    $input.placeholder = c.iso === 'BR' ? PCHAT.ph : 'Número com DDD/código de área';
+  },
+  onInput: function () { if (PCHAT.iso !== 'BR') { var m = PCORE.mask(PCHAT.iso, $input.value); if (m !== $input.value) $input.value = m; } },
+  init: function () {
+    if (PCHAT.el) return;
+    var w = document.createElement('div'); w.id = 'pc-chat';
+    var l = document.createElement('span'); l.className = 'pc-lbl';
+    var sel = document.createElement('select'); sel.setAttribute('aria-label', 'País do telefone');
+    PCORE.list.forEach(function (c) { var o = document.createElement('option'); o.value = c.iso; o.textContent = PCORE.flag(c.iso) + ' ' + c.name + ' (+' + c.ddi + ')'; sel.appendChild(o); });
+    sel.value = 'BR';
+    sel.addEventListener('change', function () { PCHAT.iso = sel.value; if (PCHAT.iso !== 'BR') $input.value = PCORE.mask(PCHAT.iso, $input.value); PCHAT.paint(); $input.focus(); });
+    w.appendChild(l); w.appendChild(sel);
+    $input.parentNode.insertBefore(w, $input);
+    PCHAT.el = w; PCHAT.sel = sel; PCHAT.lbl = l;
+    $input.addEventListener('input', PCHAT.onInput);
+  },
+  show: function () { PCHAT.init(); PCHAT.iso = 'BR'; PCHAT.sel.value = 'BR'; PCHAT.el.style.display = 'block'; PCHAT.paint(); },
+  hide: function () { if (PCHAT.el) PCHAT.el.style.display = 'none'; PCHAT.iso = 'BR'; $input.placeholder = 'Digite sua mensagem...'; }
+};
 const $send   = document.getElementById('btn-send');
 const $endBtn = document.getElementById('btn-end-chat');
 
@@ -555,19 +647,22 @@ async function handleName(txt) {
 
 // ── Coleta de telefone ───────────────────────────────────────────────
 async function askPhone() {
-  $input.placeholder = 'Ex: 11 99999-9999';
+  PCHAT.show();
   setInputEnabled(true);
   _nextInput = async (txt) => {
+    const iso = PCHAT.iso;
     const digits = txt.trim().replace(/\D/g, '');
-    if (digits.length < 8) {
-      await bellaDelay('Por favor, informe um número válido com DDD 😊', 350);
+    if (iso === 'BR' ? digits.length < 8 : !PCORE.validate(iso, txt)) {
+      await bellaDelay(iso === 'BR' ? 'Por favor, informe um número válido com DDD 😊' : 'Por favor, informe um número válido para o país escolhido 😊', 350);
       setInputEnabled(true);
       return;
     }
     _nextInput = null;
-    visitorPhone = txt.trim();
-    savePhone(txt.trim());
-    addUserMsg(txt.trim());
+    const phone = iso === 'BR' ? txt.trim() : PCORE.build(iso, txt);
+    PCHAT.hide();
+    visitorPhone = phone;
+    savePhone(phone);
+    addUserMsg(PCORE.display(phone) || phone);
     setInputEnabled(false);
     try {
       await fetch('/api/chat/session', {
@@ -602,7 +697,7 @@ async function askLgpdConsent() {
 async function startWithConfirmation() {
   await bellaDelay(
     `Olá, <strong>${visitorName.split(' ')[0]}</strong>! Que prazer ter você de volta! 🌸<br><br>` +
-    `Só confirmar rapidinho — seu telefone ainda é <strong>${visitorPhone}</strong>?`,
+    `Só confirmar rapidinho — seu telefone ainda é <strong>${PCORE.display(visitorPhone) || visitorPhone}</strong>?`,
     900
   );
   setChips([
@@ -1271,7 +1366,8 @@ async function confirmBooking() {
 
   // ── WhatsApp da própria cliente, automático (1x, só com agendamento salvo e telefone) ──
   const selfDigits = String(visitorPhone || '').replace(/\D/g, '');
-  if (saved && selfDigits.length >= 10 && !bk._waAuto) {
+  const selfIntl = String(visitorPhone || '').trim().charAt(0) === '+';
+  if (saved && selfDigits.length >= (selfIntl ? 8 : 10) && !bk._waAuto) {
     bk._waAuto = true;
     const selfText = encodeURIComponent(
       `📋 *Meu Agendamento Confirmado*\n\n` +
@@ -1283,7 +1379,7 @@ async function confirmBooking() {
       (bk.cityAddress ? `🏠 *Endereço:* ${bk.cityAddress}\n` : '') +
       `\n✅ _Agendamento confirmado!_`
     );
-    const selfUrl = `https://wa.me/${selfDigits.startsWith('55') ? selfDigits : '55' + selfDigits}?text=${selfText}`;
+    const selfUrl = `https://wa.me/${PCORE.waDigits(visitorPhone)}?text=${selfText}`;
     addBellaHtml('<span style="display:inline-block;animation:bellaHg 1.6s ease-in-out infinite">⏳</span> Aguarde um instante, estou abrindo o seu WhatsApp para você salvar na sua agenda…');
     setTimeout(() => { if (!bk.active) window.location.href = selfUrl; }, 3500);
   }
